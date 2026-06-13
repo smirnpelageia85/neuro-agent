@@ -1,0 +1,45 @@
+output_dir: ./output
+
+test_mode: false
+
+ollama:
+  api_url: http://127.0.0.1:11434
+  model: qwen2.5
+  max_tokens: 1024
+  timeout_seconds: 60
+
+ocr:
+  language: rus
+  dpi: 300
+
+esed:
+  login_url: "https://esed.example/login"
+  inbox_url: "https://esed.example/inbox"
+  username: ""
+  password: ""
+  headless: true
+  profile_dir: "./profiles/esed"
+  selectors:
+    username: "#username"
+    password: "#password"
+    submit: "button[type=submit]"
+    item: "a.document-link"
+    document_text: "body"
+
+gospochta:
+  login_url: "https://gospochta.example/login"
+  inbox_url: "https://gospochta.example/inbox"
+  username: ""
+  password: ""
+  headless: true
+  profile_dir: "./profiles/gospochta"
+  selectors:
+    username: "#username"
+    password: "#password"
+    submit: "button[type=submit]"
+    item: "a.mail-link"
+    document_text: "body"
+
+logging:
+  level: INFO
+  file: ./output/minsport_agent.log

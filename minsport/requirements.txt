@@ -1,0 +1,9 @@
+pyyaml
+requests
+reportlab
+pdfplumber
+pymupdf
+pdf2image
+pytesseract
+python-docx
+playwright
