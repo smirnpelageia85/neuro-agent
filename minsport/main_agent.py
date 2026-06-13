@@ -44,7 +44,8 @@ def gather_documents(config):
 
 
 def summarize_documents(documents, config):
-    summarizer = OllamaSummarizer(config.get("ollama", {}))
+    test_mode = config.get("test_mode", False)
+    summarizer = OllamaSummarizer(config.get("ollama", {}), test_mode=test_mode)
     summarized = []
 
     for document in documents:

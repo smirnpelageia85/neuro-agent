@@ -19,15 +19,34 @@ def build_prompt(text, title, source):
 
 
 class OllamaSummarizer:
-    def __init__(self, config):
+    def __init__(self, config, test_mode=False):
         self.api_url = config.get("api_url", "http://127.0.0.1:11434")
         self.model = config.get("model", "qwen2.5")
         self.max_tokens = config.get("max_tokens", 1024)
         self.timeout_seconds = config.get("timeout_seconds", 60)
+        self.test_mode = test_mode
+
+    def _get_mock_summary(self, title, source):
+        """Generate mock summary for test mode"""
+        mock_summaries = {
+            "ЕСЭД": "Документ получен из системы ЕСЭД Дело и содержит важную информацию для обработки. "
+                    "В тестовом режиме используется автоматическое резюме. "
+                    "Требуется внимание к деталям и своевременная обработка.",
+            "Госпочта": "Письмо получено через систему Госпочты. Содержит корреспонденцию, "
+                        "требующую обработки и анализа. В тестовом режиме предоставляется шаблонное резюме. "
+                        "Статус: получено и готово к обработке.",
+        }
+        return mock_summaries.get(source, 
+                                  f"Документ '{title}' из источника {source} обработан в тестовом режиме. "
+                                  f"Требуется дальнейший анализ и обработка.")
 
     def summarize(self, text, title=None, source=None):
         if not text or not text.strip():
             return "Текст отсутствует или пустой."
+
+        # Return mock summary in test mode
+        if self.test_mode:
+            return self._get_mock_summary(title or "Документ", source or "Неизвестно")
 
         prompt = build_prompt(text, title or "Документ", source or "Неизвестно")
         payload = {
