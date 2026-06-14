@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(cat \"C:/Users/Мария Григорьевна/.claude/settings.json\" 2>&1 | head -50)",
+      "Read(//c/Users/Мария Григорьевна/.claude/**)"
+    ],
+    "additionalDirectories": [
+      "C:\\Users\\Мария Григорьевна\\.claude\\plugins"
+    ]
+  }
+}
