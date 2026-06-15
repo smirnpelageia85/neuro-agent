@@ -8,6 +8,7 @@ from app.database import Base
 class MeetingFormat(str, enum.Enum):
     IN_PERSON = "in_person"
     VKS = "vks"
+    MIXED = "mixed"
     PHONE = "phone"
     MOBILE = "mobile"
 

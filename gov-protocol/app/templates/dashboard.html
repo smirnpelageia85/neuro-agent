@@ -1,14 +1,14 @@
 {% extends "base.html" %}
-{% block title %}Совещания{% endblock %}
+{% block title %}Мероприятия{% endblock %}
 
 {% block content %}
 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px">
   <div>
-    <h2 style="font-size:22px;font-weight:700;color:#2C5F7A">Совещания</h2>
+    <h2 style="font-size:22px;font-weight:700;color:#2C5F7A">Мероприятия</h2>
     <p style="color:#6B7280;font-size:13px;margin-top:2px">{{ current_user.full_name }} · {{ current_user.position }}</p>
   </div>
   {% if current_user.role in ['admin', 'staff'] %}
-  <a href="/meetings/new" class="кнопка кнопка-основная">+ Новое совещание</a>
+  <a href="/meetings/new" class="кнопка кнопка-основная">+ Новое мероприятие</a>
   {% endif %}
 </div>
 
@@ -17,7 +17,7 @@
   <table class="таблица">
     <thead>
       <tr>
-        <th style="padding-left:26px">Название</th>
+        <th style="padding-left:26px">Наименование</th>
         <th>Дата</th>
         <th>Формат</th>
         <th>Статус</th>
@@ -32,16 +32,17 @@
         <td style="color:#6B7280;font-size:13px">
           {% if m.format.value == 'in_person' %}🏛 Очное
           {% elif m.format.value == 'vks' %}📹 ВКС
-          {% elif m.format.value == 'phone' %}📞 Телефон
+          {% elif m.format.value == 'phone' %}📞 Телефонное
+          {% elif m.format.value == 'mixed' %}🔀 Смешанное
           {% else %}📱 Выездное{% endif %}
         </td>
         <td>
           {% if m.status.value == 'recording' %}
-            <span class="статус статус-запись"><span class="индикатор-записи"></span>Запись</span>
+            <span class="статус статус-запись"><span class="индикатор-записи"></span>Фиксация</span>
           {% elif m.status.value in ['transcribing', 'analyzing'] %}
             <span class="статус статус-обработка">⏳ Обработка</span>
           {% elif m.status.value == 'done' %}
-            <span class="статус статус-готово">✓ Готово</span>
+            <span class="статус статус-готово">✓ Протокол готов</span>
           {% else %}
             <span class="статус статус-план">Запланировано</span>
           {% endif %}
@@ -61,9 +62,9 @@
 {% else %}
 <div class="карточка" style="text-align:center;padding:60px 40px">
   <div style="font-size:48px;margin-bottom:16px">📋</div>
-  <p style="color:#6B7280;font-size:16px;margin-bottom:20px">Совещаний пока нет.</p>
+  <p style="color:#6B7280;font-size:16px;margin-bottom:20px">Мероприятий пока нет.</p>
   {% if current_user.role in ['admin', 'staff'] %}
-  <a href="/meetings/new" class="кнопка кнопка-основная">Создать первое совещание</a>
+  <a href="/meetings/new" class="кнопка кнопка-основная">Создать первое мероприятие</a>
   {% endif %}
 </div>
 {% endif %}

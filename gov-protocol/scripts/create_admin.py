@@ -1,4 +1,4 @@
-"""Создание первоначальных пользователей системы."""
+"""Создание пользователей системы согласно паспорту ИИ-проекта."""
 import sys
 import os
 
@@ -15,7 +15,9 @@ def create_users():
     init_db()
     db = SessionLocal()
 
+    # Команда проекта согласно паспорту ИИ-проекта «Автопротоколирование мероприятий»
     пользователи = [
+        # Системный администратор (технический)
         {
             "full_name": "Администратор системы",
             "email": "admin@kamgov.ru",
@@ -23,19 +25,56 @@ def create_users():
             "role": UserRole.ADMIN,
             "position": "Системный администратор",
         },
+        # Сотрудники протокола (из команды проекта)
         {
-            "full_name": "Сидорова Анна Петровна",
-            "email": "sidorova@kamgov.ru",
+            "full_name": "Василькова Людмила Сергеевна",
+            "email": "vasylkova@kamgov.ru",
             "password": "Staff1234!",
             "role": UserRole.STAFF,
-            "position": "Специалист службы протокола",
+            "position": "Начальник управления протокола Администрации Губернатора Камчатского края",
         },
         {
-            "full_name": "Козлов Пётр Васильевич",
-            "email": "kozlov@kamgov.ru",
+            "full_name": "Судейкина Анна Николаевна",
+            "email": "sudejkina@kamgov.ru",
+            "password": "Staff1234!",
+            "role": UserRole.STAFF,
+            "position": "Начальник отдела протокола Администрации Губернатора Камчатского края",
+        },
+        {
+            "full_name": "Шакиров Ян Ильсурович",
+            "email": "shakirov@kamgov.ru",
+            "password": "Staff1234!",
+            "role": UserRole.STAFF,
+            "position": "Консультант отдела протокола Администрации Губернатора Камчатского края",
+        },
+        # Читатели (руководство, контроль)
+        {
+            "full_name": "Салькова Елена Владимировна",
+            "email": "salkova@kamgov.ru",
             "password": "Reader1234!",
             "role": UserRole.READER,
-            "position": "Помощник Губернатора",
+            "position": "Начальник Главного контрольного управления Администрации Губернатора Камчатского края",
+        },
+        {
+            "full_name": "Парасоцкая Анна Григорьевна",
+            "email": "parasockaya@kamgov.ru",
+            "password": "Reader1234!",
+            "role": UserRole.READER,
+            "position": "Начальник отделения документационного обеспечения и архива Администрации Губернатора Камчатского края",
+        },
+        {
+            "full_name": "Масенкова Инна Семеновна",
+            "email": "masenkova@kamgov.ru",
+            "password": "Reader1234!",
+            "role": UserRole.READER,
+            "position": "Заместитель начальника управления по работе с обращениями граждан Администрации Губернатора Камчатского края",
+        },
+        {
+            "full_name": "Варламкина Елизавета Владимировна",
+            "email": "varlamkina@kamgov.ru",
+            "password": "Reader1234!",
+            "role": UserRole.READER,
+            "position": "Советник Председателя Правительства Камчатского края",
         },
     ]
 
@@ -52,14 +91,30 @@ def create_users():
             position=данные["position"],
         )
         db.add(user)
-        print(f"  Создан: {данные['full_name']} ({данные['email']}) [{данные['role'].value}]")
+        print(f"  Создан: {данные['full_name']} [{данные['role'].value}]")
 
     db.commit()
     db.close()
-    print("\nГотово! Данные для входа:")
-    print("  Администратор:   admin@kamgov.ru     / Admin1234!")
-    print("  Сотрудник:       sidorova@kamgov.ru  / Staff1234!")
-    print("  Читатель:        kozlov@kamgov.ru    / Reader1234!")
+
+    print()
+    print("=" * 60)
+    print("Система: Автопротоколирование мероприятий")
+    print("Администрация Губернатора Камчатского края")
+    print("=" * 60)
+    print()
+    print("АДМИНИСТРАТОР:")
+    print("  admin@kamgov.ru          / Admin1234!")
+    print()
+    print("СОТРУДНИКИ ПРОТОКОЛА (запись и редактирование):")
+    print("  vasylkova@kamgov.ru      / Staff1234!  — Василькова Л.С.")
+    print("  sudejkina@kamgov.ru      / Staff1234!  — Судейкина А.Н.")
+    print("  shakirov@kamgov.ru       / Staff1234!  — Шакиров Я.И.")
+    print()
+    print("ЧИТАТЕЛИ (только просмотр протоколов):")
+    print("  salkova@kamgov.ru        / Reader1234! — Салькова Е.В.")
+    print("  parasockaya@kamgov.ru    / Reader1234! — Парасоцкая А.Г.")
+    print("  masenkova@kamgov.ru      / Reader1234! — Масенкова И.С.")
+    print("  varlamkina@kamgov.ru     / Reader1234! — Варламкина Е.В.")
 
 
 if __name__ == "__main__":

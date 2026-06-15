@@ -4,13 +4,14 @@
 {% block content %}
 <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:22px;gap:16px;flex-wrap:wrap">
   <div>
-    <a href="/" style="font-size:13px;color:#6B7280;text-decoration:none">← Все совещания</a>
+    <a href="/" style="font-size:13px;color:#6B7280;text-decoration:none">← Все мероприятия</a>
     <h2 style="font-size:20px;font-weight:700;color:#2C5F7A;margin-top:6px">{{ meeting.title }}</h2>
     <p style="color:#6B7280;font-size:13px;margin-top:2px">
       {{ meeting.date.strftime('%d.%m.%Y') }} ·
       {% if meeting.format.value == 'in_person' %}🏛 Очное
       {% elif meeting.format.value == 'vks' %}📹 ВКС
-      {% elif meeting.format.value == 'phone' %}📞 Телефон
+      {% elif meeting.format.value == 'mixed' %}🔀 Смешанный
+      {% elif meeting.format.value == 'phone' %}📞 Телефонное
       {% else %}📱 Выездное{% endif %}
     </p>
   </div>
@@ -60,7 +61,7 @@
 <!-- Транскрипция -->
 <div class="карточка">
   <div class="карточка-заголовок">
-    Стенограмма
+    Стенограмма мероприятия
     {% if meeting.status.value in ['transcribing', 'analyzing'] %}
     <span style="font-size:12px;font-weight:400;color:#6B7280;margin-left:8px">обновляется каждые 5 сек</span>
     {% endif %}

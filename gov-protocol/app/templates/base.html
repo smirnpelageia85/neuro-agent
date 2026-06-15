@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{% block title %}Протокол{% endblock %} — Администрация Камчатского края</title>
+  <title>{% block title %}Протокол{% endblock %} — Автопротоколирование мероприятий | Администрация Губернатора Камчатского края</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/css/kamchatka.css">
@@ -17,8 +17,8 @@
   <div class="шапка-логотип">
     🌋
     <div>
-      Протокол КК
-      <span>Камчатский край</span>
+      Автопротоколирование
+      <span>Администрация Губернатора Камчатского края</span>
     </div>
   </div>
 
@@ -33,7 +33,7 @@
   </form>
 
   <nav class="шапка-меню">
-    <a href="/" class="шапка-ссылка">Совещания</a>
+    <a href="/" class="шапка-ссылка">Мероприятия</a>
     {% if current_user.role in ['admin', 'staff'] %}
     <a href="/meetings/new" class="шапка-ссылка">+ Новое</a>
     {% endif %}
