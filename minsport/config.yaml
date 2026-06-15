@@ -43,3 +43,21 @@ gospochta:
 logging:
   level: INFO
   file: ./output/minsport_agent.log
+
+esed_router:
+  inbox_url: "http://ЗАМЕНИТЕ-НА-РЕАЛЬНЫЙ-URL/web-delo/"
+  # Путь к папке профилей Chrome. Найти: chrome://version → "Путь к профилю"
+  # Берём родительскую папку (без "Default" на конце)
+  chrome_profile_dir: "C:/Users/ЗАМЕНИТЕ/AppData/Local/Google/Chrome/User Data"
+  chrome_profile: "Default"
+  routing_rules: "routing_rules.yaml"
+  log_file: "logs/esed_router.log"
+  test_mode: false
+  selectors:
+    # Заполнить после инспекции интерфейса ДЕЛО-WEB
+    inbox_items: ""
+    sender_field: ""
+    resolution_button: ""
+    executor_input: ""
+    save_button: ""
+    resolution_exists: ""
