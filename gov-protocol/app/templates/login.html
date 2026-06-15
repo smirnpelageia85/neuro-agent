@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Вход — Протокол Камчатского края</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/kamchatka.css">
+</head>
+<body>
+<div class="страница-входа">
+  <div class="форма-входа">
+    <div class="форма-входа-логотип">
+      <div style="font-size:40px;line-height:1">🌋</div>
+      <div>
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:#6B7280">Администрация</div>
+        <div style="font-size:15px;font-weight:700;color:#2C5F7A">Камчатского края</div>
+      </div>
+    </div>
+
+    <h1 style="margin-top:20px">Электронный протокол</h1>
+    <p>Система ведения протоколов совещаний</p>
+
+    {% if error %}
+    <div class="ошибка">{{ error }}</div>
+    {% endif %}
+
+    <form method="post" action="/auth/login">
+      <div class="поле">
+        <label>Электронная почта</label>
+        <input type="email" name="username" placeholder="ivanov@kamgov.ru" required autofocus autocomplete="username">
+      </div>
+      <div class="поле">
+        <label>Пароль</label>
+        <input type="password" name="password" required autocomplete="current-password">
+      </div>
+      <button type="submit" class="кнопка кнопка-основная" style="width:100%;justify-content:center;margin-top:12px;padding:13px">
+        Войти в систему
+      </button>
+    </form>
+
+    <p style="text-align:center;margin-top:20px;font-size:12px;color:#9CA3AF">
+      Защищённый доступ · Только для сотрудников администрации
+    </p>
+  </div>
+</div>
+</body>
+</html>

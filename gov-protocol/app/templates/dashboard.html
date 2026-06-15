@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Совещания{% endblock %}
+
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px">
+  <div>
+    <h2 style="font-size:22px;font-weight:700;color:#2C5F7A">Совещания</h2>
+    <p style="color:#6B7280;font-size:13px;margin-top:2px">{{ current_user.full_name }} · {{ current_user.position }}</p>
+  </div>
+  {% if current_user.role in ['admin', 'staff'] %}
+  <a href="/meetings/new" class="кнопка кнопка-основная">+ Новое совещание</a>
+  {% endif %}
+</div>
+
+{% if meetings %}
+<div class="карточка" style="padding:0">
+  <table class="таблица">
+    <thead>
+      <tr>
+        <th style="padding-left:26px">Название</th>
+        <th>Дата</th>
+        <th>Формат</th>
+        <th>Статус</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for m in meetings %}
+      <tr>
+        <td style="font-weight:600;padding-left:26px">{{ m.title }}</td>
+        <td style="color:#6B7280">{{ m.date.strftime('%d.%m.%Y') }}</td>
+        <td style="color:#6B7280;font-size:13px">
+          {% if m.format.value == 'in_person' %}🏛 Очное
+          {% elif m.format.value == 'vks' %}📹 ВКС
+          {% elif m.format.value == 'phone' %}📞 Телефон
+          {% else %}📱 Выездное{% endif %}
+        </td>
+        <td>
+          {% if m.status.value == 'recording' %}
+            <span class="статус статус-запись"><span class="индикатор-записи"></span>Запись</span>
+          {% elif m.status.value in ['transcribing', 'analyzing'] %}
+            <span class="статус статус-обработка">⏳ Обработка</span>
+          {% elif m.status.value == 'done' %}
+            <span class="статус статус-готово">✓ Готово</span>
+          {% else %}
+            <span class="статус статус-план">Запланировано</span>
+          {% endif %}
+        </td>
+        <td style="padding-right:20px">
+          {% if m.status.value == 'done' %}
+            <a href="/protocols/{{ m.id }}" class="кнопка кнопка-контур" style="font-size:13px;padding:6px 14px">Протокол</a>
+          {% else %}
+            <a href="/meetings/{{ m.id }}/record" class="кнопка кнопка-контур" style="font-size:13px;padding:6px 14px">Открыть</a>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="карточка" style="text-align:center;padding:60px 40px">
+  <div style="font-size:48px;margin-bottom:16px">📋</div>
+  <p style="color:#6B7280;font-size:16px;margin-bottom:20px">Совещаний пока нет.</p>
+  {% if current_user.role in ['admin', 'staff'] %}
+  <a href="/meetings/new" class="кнопка кнопка-основная">Создать первое совещание</a>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}
