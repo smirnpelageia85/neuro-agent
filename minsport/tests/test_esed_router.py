@@ -78,3 +78,32 @@ def test_match_executor_empty_sender(rules_file):
 def test_match_executor_empty_sender_with_default(rules_file_with_default):
     rules = load_rules(rules_file_with_default)
     assert match_executor("", rules) == "Сидоров Алексей Петрович"
+
+
+from esed_router import EsedRouter
+
+
+@pytest.fixture
+def router_test_mode(rules_file):
+    config = {
+        "test_mode": True,
+        "routing_rules": rules_file,
+        "inbox_url": "",
+        "chrome_profile_dir": "",
+        "chrome_profile": "Default",
+        "log_file": "",
+        "selectors": {},
+    }
+    return EsedRouter(config)
+
+
+def test_router_test_mode_runs_without_browser(router_test_mode):
+    results = router_test_mode.run()
+    assert isinstance(results, list)
+
+
+def test_router_test_mode_returns_processed_docs(router_test_mode):
+    results = router_test_mode.run()
+    statuses = {r["id"]: r["status"] for r in results}
+    assert statuses.get("test-1") == "assigned"
+    assert statuses.get("test-2") == "skipped"
