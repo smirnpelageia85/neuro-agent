@@ -1,0 +1,7 @@
+config.yaml
+*.session
+avacha.db
+logs/
+__pycache__/
+*.pyc
+.env

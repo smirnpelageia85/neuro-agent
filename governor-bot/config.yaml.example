@@ -1,0 +1,47 @@
+telegram:
+  bot_token: "YOUR_BOT_TOKEN_FROM_BOTFATHER"
+  api_id: 12345678
+  api_hash: "YOUR_TELEGRAM_API_HASH_FROM_MY_TELEGRAM_ORG"
+  phone: "+79001234567"
+
+claude:
+  api_key: "sk-ant-YOUR_ANTHROPIC_API_KEY"
+
+youtube:
+  api_key: "YOUR_YOUTUBE_DATA_API_V3_KEY"
+
+weather:
+  api_key: "YOUR_OPENWEATHERMAP_API_KEY"
+
+governor:
+  name: "Владимир Викторович"
+
+schedule:
+  digest_time: "07:00"
+  timezone: "Asia/Kamchatka"
+
+rss_feeds:
+  - url: "https://www.rbc.ru/rss/news"
+    name: "РБК"
+    type: "federal"
+  - url: "https://tass.ru/rss/v2.xml"
+    name: "ТАСС"
+    type: "federal"
+  - url: "https://kam24.ru/rss.xml"
+    name: "Kam24"
+    type: "regional"
+  - url: "https://www.kamchatka.gov.ru/rss/"
+    name: "Правительство Камчатки"
+    type: "regional"
+
+youtube_queries:
+  - "Камчатка новости"
+  - "Петропавловск-Камчатский"
+  - "Солодов губернатор Камчатка"
+
+default_channels:
+  - "kamchatka24"
+  - "kamgov"
+
+admin_chat_ids:
+  - 0
