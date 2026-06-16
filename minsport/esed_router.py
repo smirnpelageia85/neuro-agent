@@ -77,5 +77,92 @@ class EsedRouter:
                 context.close()
 
     def _process_inbox(self, page) -> list[dict]:
-        # Implemented in Task 5
-        raise NotImplementedError("Browser mode not yet implemented")
+        logging.info("Открываю входящие: %s", self.inbox_url)
+        page.goto(self.inbox_url)
+        page.wait_for_load_state("networkidle")
+
+        inbox_selector = self.selectors.get("inbox_items", "a")
+        items = page.locator(inbox_selector)
+        count = items.count()
+        logging.info("Найдено документов в папке: %d", count)
+
+        results = []
+        for i in range(count):
+            doc_id = f"Документ {i + 1}"
+            try:
+                item = page.locator(inbox_selector).nth(i)
+                doc_id = item.inner_text().strip() or doc_id
+                item.click()
+                page.wait_for_load_state("networkidle")
+
+                if self._has_resolution(page):
+                    logging.info("%s: резолюция уже есть, пропускаю", doc_id)
+                    results.append({"id": doc_id, "status": "skipped", "executor": None})
+                    page.go_back()
+                    page.wait_for_load_state("networkidle")
+                    continue
+
+                sender = self._get_sender(page)
+                executor = match_executor(sender, self.rules_data)
+
+                if executor is None:
+                    logging.warning("%s: отправитель '%s' не в таблице, пропускаю", doc_id, sender)
+                    results.append({"id": doc_id, "status": "skipped", "executor": None})
+                    page.go_back()
+                    page.wait_for_load_state("networkidle")
+                    continue
+
+                self._create_resolution(page, executor)
+                logging.info("%s: расписан → %s", doc_id, executor)
+                results.append({"id": doc_id, "status": "assigned", "executor": executor})
+                page.go_back()
+                page.wait_for_load_state("networkidle")
+
+            except Exception:
+                logging.exception("Ошибка при обработке: %s", doc_id)
+                results.append({"id": doc_id, "status": "error", "executor": None})
+                try:
+                    page.go_back()
+                    page.wait_for_load_state("networkidle")
+                except Exception:
+                    pass
+
+        assigned = sum(1 for r in results if r["status"] == "assigned")
+        skipped = sum(1 for r in results if r["status"] == "skipped")
+        errors = sum(1 for r in results if r["status"] == "error")
+        logging.info("Итого: расписано %d, пропущено %d, ошибок %d", assigned, skipped, errors)
+        return results
+
+    def _has_resolution(self, page) -> bool:
+        selector = self.selectors.get("resolution_exists", "")
+        if not selector:
+            return False
+        return page.locator(selector).count() > 0
+
+    def _get_sender(self, page) -> str:
+        selector = self.selectors.get("sender_field", "")
+        if not selector:
+            return ""
+        try:
+            return page.locator(selector).first.inner_text().strip()
+        except Exception:
+            logging.warning("Не удалось прочитать отправителя через селектор: %s", selector)
+            return ""
+
+    def _create_resolution(self, page, executor: str) -> None:
+        resolution_btn = self.selectors.get("resolution_button", "")
+        executor_input = self.selectors.get("executor_input", "")
+        save_btn = self.selectors.get("save_button", "")
+
+        page.locator(resolution_btn).click()
+        page.wait_for_load_state("domcontentloaded")
+
+        field = page.locator(executor_input)
+        field.click()
+        field.fill(executor)
+        page.wait_for_timeout(1500)
+        page.keyboard.press("Enter")
+        page.wait_for_timeout(500)
+
+        page.locator(save_btn).click()
+        page.wait_for_load_state("networkidle")
