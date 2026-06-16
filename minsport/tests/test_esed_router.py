@@ -73,3 +73,8 @@ def test_match_executor_uses_default(rules_file_with_default):
 def test_match_executor_empty_sender(rules_file):
     rules = load_rules(rules_file)
     assert match_executor("", rules) is None
+
+
+def test_match_executor_empty_sender_with_default(rules_file_with_default):
+    rules = load_rules(rules_file_with_default)
+    assert match_executor("", rules) == "Сидоров Алексей Петрович"

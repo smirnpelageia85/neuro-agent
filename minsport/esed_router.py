@@ -1,5 +1,4 @@
 import logging
-import sys
 from pathlib import Path
 
 import yaml
@@ -20,6 +19,8 @@ def match_executor(sender: str, rules_data: dict) -> str | None:
     sender_lower = sender.lower().strip()
     for rule in rules_data.get("rules", []):
         rule_sender = rule.get("sender", "").lower().strip()
-        if rule_sender and (rule_sender in sender_lower or sender_lower in rule_sender):
-            return rule["executor"]
+        if rule_sender and rule_sender in sender_lower:
+            executor = rule.get("executor")
+            if executor:
+                return executor
     return rules_data.get("default_executor")
