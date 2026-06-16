@@ -1,0 +1,318 @@
+import asyncio
+import logging
+from datetime import time, datetime
+from telegram import Update
+from telegram.ext import Application, CommandHandler, ContextTypes
+from telegram.constants import ParseMode
+import pytz
+
+import storage
+import analyzer
+import digest_builder
+from config import load_config, get_config
+from collectors.rss import fetch_rss
+from collectors.weather import fetch_weather
+from collectors.youtube import fetch_youtube
+from collectors.telegram_ch import collect_telegram
+
+logging.basicConfig(
+    format="%(asctime)s [%(levelname)s] %(message)s",
+    level=logging.INFO
+)
+
+_KAMCHATKA_TZ = pytz.timezone("Asia/Kamchatka")
+
+
+async def _generate_digest() -> str:
+    cfg = get_config()
+    logging.info("Generating digest...")
+
+    rss_items = fetch_rss()
+    weather = fetch_weather(cfg["weather"]["api_key"])
+    yt_items = fetch_youtube(cfg["youtube"]["api_key"])
+
+    channels = storage.get_channels()
+    tg_items = collect_telegram(
+        cfg["telegram"]["api_id"],
+        cfg["telegram"]["api_hash"],
+        cfg["telegram"]["phone"],
+        channels,
+    ) if channels else []
+
+    all_items = rss_items + yt_items + tg_items
+    logging.info(f"Collected {len(all_items)} items total")
+
+    analyzed = analyzer.analyze_items(all_items, cfg["claude"]["api_key"], cfg["governor"]["name"])
+    reputation = analyzer.calculate_reputation(analyzed)
+    saved = storage.get_saved_items(unincluded_only=True)
+
+    digest = digest_builder.build_digest(analyzed, weather, reputation, saved, cfg["governor"]["name"])
+
+    storage.save_digest(datetime.now().strftime("%Y-%m-%d"), digest)
+    storage.mark_saved_items_included()
+
+    return digest
+
+
+async def _send_digest_to_governor(bot, chat_id: int):
+    await bot.send_message(chat_id=chat_id, text="⏳ Готовлю дайджест...")
+    try:
+        digest = await _generate_digest()
+        chunks = [digest[i:i + 4000] for i in range(0, len(digest), 4000)]
+        for chunk in chunks:
+            await bot.send_message(chat_id=chat_id, text=chunk, parse_mode=ParseMode.MARKDOWN)
+    except Exception as e:
+        logging.error(f"Digest generation error: {e}")
+        await bot.send_message(chat_id=chat_id, text=f"⚠️ Ошибка при формировании дайджеста: {e}")
+
+
+async def _scheduled_digest(context: ContextTypes.DEFAULT_TYPE):
+    chat_id = storage.get_setting("governor_chat_id")
+    if chat_id:
+        await _send_digest_to_governor(context.bot, int(chat_id))
+
+
+def _schedule_digest(app: Application, time_str: str):
+    for job in app.job_queue.get_jobs_by_name("morning_digest"):
+        job.schedule_removal()
+    hour, minute = map(int, time_str.split(":"))
+    app.job_queue.run_daily(
+        _scheduled_digest,
+        time=time(hour=hour, minute=minute, tzinfo=_KAMCHATKA_TZ),
+        name="morning_digest",
+    )
+    logging.info(f"Digest scheduled at {time_str} Kamchatka time")
+
+
+async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    chat_id = update.effective_chat.id
+    storage.set_setting("governor_chat_id", str(chat_id))
+    await update.message.reply_text(
+        "🌋 *АВАЧА* — ваш личный информационный ассистент.\n\n"
+        "Каждое утро в настроенное время вы получаете дайджест новостей "
+        "с ИИ-анализом тональности и мониторингом настроений жителей.\n\n"
+        "Напишите /помощь чтобы увидеть все команды.",
+        parse_mode=ParseMode.MARKDOWN,
+    )
+
+
+async def cmd_help(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    digest_time = storage.get_setting("digest_time", get_config()["schedule"]["digest_time"])
+    await update.message.reply_text(
+        "🌋 *АВАЧА — команды*\n\n"
+        f"📬 Дайджест отправляется каждый день в *{digest_time}* по Камчатке\n\n"
+        "*Дайджест:*\n"
+        "/утро — получить дайджест прямо сейчас\n"
+        "/сейчас — новости за последний час\n"
+        "/негатив — только негативные материалы\n\n"
+        "*Аналитика:*\n"
+        "/тема слово — новости по теме (пример: /тема рыба)\n"
+        "/репутация — репутационный счёт края\n\n"
+        "*Управление каналами:*\n"
+        "/добавить\\_канал @канал — добавить Telegram-канал\n"
+        "/удалить\\_канал @канал — убрать канал\n"
+        "/мои\\_каналы — список каналов\n\n"
+        "*Сохранения:*\n"
+        "/добавить ссылка — сохранить материал\n"
+        "/сохранённое — список сохранённых\n\n"
+        "*Настройки:*\n"
+        "/время 08:00 — изменить время дайджеста\n"
+        "/время\\_сейчас — показать текущее время",
+        parse_mode=ParseMode.MARKDOWN,
+    )
+
+
+async def cmd_morning(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await _send_digest_to_governor(context.bot, update.effective_chat.id)
+
+
+async def cmd_now(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_text("⏳ Собираю свежие новости за последний час...")
+    cfg = get_config()
+    items = fetch_rss(hours_back=1) + fetch_youtube(cfg["youtube"]["api_key"], hours_back=1)
+    if not items:
+        await update.message.reply_text("За последний час новых материалов не найдено.")
+        return
+    analyzed = analyzer.analyze_items(items, cfg["claude"]["api_key"], cfg["governor"]["name"])
+    lines = [f"🕐 *Свежее за последний час* ({len(analyzed)} материалов)\n"]
+    for item in analyzed[:10]:
+        emoji = {"позитив": "🟢", "негатив": "🔴", "нейтрально": "⚪"}.get(item.get("sentiment"), "⚪")
+        lines.append(f"{emoji} {item['title']}\n📌 {item['source']} · [читать]({item['url']})\n")
+    await update.message.reply_text("\n".join(lines), parse_mode=ParseMode.MARKDOWN)
+
+
+async def cmd_topic(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not context.args:
+        await update.message.reply_text("Использование: /тема слово\nПример: /тема рыба")
+        return
+    keyword = " ".join(context.args).lower()
+    cfg = get_config()
+    all_items = fetch_rss() + fetch_youtube(cfg["youtube"]["api_key"])
+    matched = [i for i in all_items if keyword in i.get("title", "").lower() or keyword in i.get("summary", "").lower()]
+    if not matched:
+        await update.message.reply_text(f"По запросу «{keyword}» ничего не найдено за сегодня.")
+        return
+    analyzed = analyzer.analyze_items(matched, cfg["claude"]["api_key"], cfg["governor"]["name"])
+    lines = [f"🔍 *По теме «{keyword}»* ({len(analyzed)} материалов)\n"]
+    for item in analyzed[:8]:
+        emoji = {"позитив": "🟢", "негатив": "🔴", "нейтрально": "⚪"}.get(item.get("sentiment"), "⚪")
+        lines.append(f"{emoji} {item['title']}\n{item.get('ai_summary', '')}\n📌 {item['source']} · [читать]({item['url']})\n")
+    await update.message.reply_text("\n".join(lines), parse_mode=ParseMode.MARKDOWN)
+
+
+async def cmd_reputation(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    cfg = get_config()
+    items = fetch_rss()
+    analyzed = analyzer.analyze_items(items, cfg["claude"]["api_key"], cfg["governor"]["name"])
+    rep = analyzer.calculate_reputation(analyzed)
+    score = rep["score"]
+    emoji = "🟢" if score >= 60 else "🔴" if score < 40 else "⚪"
+    await update.message.reply_text(
+        f"📊 *Репутация Камчатки сегодня*\n\n"
+        f"{emoji} *{score}% позитив*\n"
+        f"🟢 Позитивных: {rep['positive']}\n"
+        f"🔴 Негативных: {rep['negative']}\n"
+        f"⚪ Нейтральных: {rep['neutral']}\n"
+        f"📰 Всего материалов: {rep['total']}",
+        parse_mode=ParseMode.MARKDOWN,
+    )
+
+
+async def cmd_negative(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    cfg = get_config()
+    items = fetch_rss() + collect_telegram(
+        cfg["telegram"]["api_id"], cfg["telegram"]["api_hash"],
+        cfg["telegram"]["phone"], storage.get_channels()
+    )
+    analyzed = analyzer.analyze_items(items, cfg["claude"]["api_key"], cfg["governor"]["name"])
+    negative = [i for i in analyzed if i.get("sentiment") == "негатив"]
+    if not negative:
+        await update.message.reply_text("🟢 Негативных материалов за сегодня не найдено.")
+        return
+    lines = [f"🔴 *Негативные материалы* ({len(negative)})\n"]
+    for item in negative[:10]:
+        lines.append(f"🔴 {item['title']}\n{item.get('ai_summary', '')}\n📌 {item['source']} · [читать]({item['url']})\n")
+    await update.message.reply_text("\n".join(lines), parse_mode=ParseMode.MARKDOWN)
+
+
+async def cmd_add_channel(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not context.args:
+        await update.message.reply_text("Использование: /добавить\\_канал @имя\\_канала")
+        return
+    username = context.args[0].lstrip("@")
+    if storage.add_channel(username):
+        await update.message.reply_text(f"✅ Канал @{username} добавлен в мониторинг.")
+    else:
+        await update.message.reply_text(f"⚠️ Канал @{username} уже есть в списке.")
+
+
+async def cmd_remove_channel(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not context.args:
+        await update.message.reply_text("Использование: /удалить\\_канал @имя\\_канала")
+        return
+    username = context.args[0].lstrip("@")
+    if storage.remove_channel(username):
+        await update.message.reply_text(f"✅ Канал @{username} удалён из мониторинга.")
+    else:
+        await update.message.reply_text(f"❓ Канал @{username} не найден в вашем списке.")
+
+
+async def cmd_my_channels(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    channels = storage.get_channels()
+    if not channels:
+        await update.message.reply_text("Список каналов пуст. Добавьте: /добавить\\_канал @канал")
+        return
+    lines = ["📡 *Отслеживаемые каналы:*\n"] + [f"• @{ch}" for ch in channels]
+    await update.message.reply_text("\n".join(lines), parse_mode=ParseMode.MARKDOWN)
+
+
+async def cmd_save(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not context.args:
+        await update.message.reply_text("Использование: /добавить ссылка")
+        return
+    url = context.args[0]
+    if not url.startswith("http"):
+        await update.message.reply_text("⚠️ Укажите корректную ссылку, начинающуюся с http.")
+        return
+    title = " ".join(context.args[1:]) if len(context.args) > 1 else None
+    storage.add_saved_item(url, title)
+    await update.message.reply_text("✅ Материал сохранён — войдёт в следующий дайджест.")
+
+
+async def cmd_saved(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    items = storage.get_saved_items()
+    if not items:
+        await update.message.reply_text("Нет сохранённых материалов.")
+        return
+    lines = ["🔖 *Сохранённые материалы:*\n"]
+    for item in items:
+        title = item.get("title") or item["url"]
+        status = "✅" if item["included_in_digest"] else "⏳"
+        lines.append(f"{status} [{title}]({item['url']})")
+    await update.message.reply_text("\n".join(lines), parse_mode=ParseMode.MARKDOWN)
+
+
+async def cmd_set_time(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not context.args or not _valid_time(context.args[0]):
+        await update.message.reply_text("Использование: /время HH:MM\nПример: /время 08:30")
+        return
+    new_time = context.args[0]
+    storage.set_setting("digest_time", new_time)
+    _schedule_digest(context.application, new_time)
+    await update.message.reply_text(
+        f"✅ Время дайджеста изменено на *{new_time}* (время Камчатки).",
+        parse_mode=ParseMode.MARKDOWN,
+    )
+
+
+async def cmd_current_time(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    cfg = get_config()
+    t = storage.get_setting("digest_time", cfg["schedule"]["digest_time"])
+    await update.message.reply_text(
+        f"⏰ Дайджест отправляется в *{t}* по времени Камчатки.",
+        parse_mode=ParseMode.MARKDOWN,
+    )
+
+
+def _valid_time(s: str) -> bool:
+    try:
+        h, m = s.split(":")
+        return 0 <= int(h) <= 23 and 0 <= int(m) <= 59
+    except Exception:
+        return False
+
+
+def main():
+    cfg = load_config()
+    storage.init_db()
+
+    if not storage.get_channels():
+        for ch in cfg.get("default_channels", []):
+            storage.add_channel(ch)
+
+    app = Application.builder().token(cfg["telegram"]["bot_token"]).build()
+
+    app.add_handler(CommandHandler("start", cmd_start))
+    app.add_handler(CommandHandler("помощь", cmd_help))
+    app.add_handler(CommandHandler("утро", cmd_morning))
+    app.add_handler(CommandHandler("сейчас", cmd_now))
+    app.add_handler(CommandHandler("тема", cmd_topic))
+    app.add_handler(CommandHandler("репутация", cmd_reputation))
+    app.add_handler(CommandHandler("негатив", cmd_negative))
+    app.add_handler(CommandHandler("добавить_канал", cmd_add_channel))
+    app.add_handler(CommandHandler("удалить_канал", cmd_remove_channel))
+    app.add_handler(CommandHandler("мои_каналы", cmd_my_channels))
+    app.add_handler(CommandHandler("добавить", cmd_save))
+    app.add_handler(CommandHandler("сохранённое", cmd_saved))
+    app.add_handler(CommandHandler("время", cmd_set_time))
+    app.add_handler(CommandHandler("время_сейчас", cmd_current_time))
+
+    digest_time = storage.get_setting("digest_time", cfg["schedule"]["digest_time"])
+    _schedule_digest(app, digest_time)
+
+    logging.info("🌋 АВАЧА запущена. Ожидаю сообщений...")
+    app.run_polling(drop_pending_updates=True)
+
+
+if __name__ == "__main__":
+    main()
