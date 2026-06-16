@@ -166,3 +166,43 @@ class EsedRouter:
 
         page.locator(save_btn).click()
         page.wait_for_load_state("networkidle")
+
+
+if __name__ == "__main__":
+    import argparse
+    import sys
+    from pathlib import Path
+
+    parser = argparse.ArgumentParser(description="ЕСЭД Дело: агент расписывания входящих")
+    parser.add_argument("--test-mode", action="store_true", help="Тестовый режим без браузера")
+    args = parser.parse_args()
+
+    script_dir = Path(__file__).resolve().parent
+    sys.path.insert(0, str(script_dir))
+    from config import load_config
+
+    cfg = load_config(str(script_dir / "config.yaml"))
+    router_cfg = cfg.get("esed_router", {})
+
+    if args.test_mode:
+        router_cfg["test_mode"] = True
+
+    log_file = router_cfg.get("log_file", "logs/esed_router.log")
+    log_path = Path(log_file)
+    if not log_path.is_absolute():
+        log_path = script_dir / log_path
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s [%(levelname)s] %(message)s",
+        handlers=[
+            logging.StreamHandler(sys.stdout),
+            logging.FileHandler(str(log_path), encoding="utf-8"),
+        ],
+    )
+
+    logging.info("=== Агент расписывания входящих запущен ===")
+    router = EsedRouter(router_cfg)
+    router.run()
+    logging.info("=== Завершено ===")
