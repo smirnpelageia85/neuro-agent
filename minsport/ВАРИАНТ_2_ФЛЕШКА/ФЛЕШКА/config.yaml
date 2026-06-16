@@ -1,0 +1,55 @@
+# Конфигурация агента Минспорт
+# Отредактируйте этот файл перед запуском в реальном режиме
+
+# Папка для PDF-отчётов (../output = папка output\ рядом с ЗАПУСТИТЬ.bat)
+output_dir: ../output
+
+# Тестовый режим: true = без реальных систем, false = реальный запуск
+test_mode: true
+
+# Настройки локального ИИ (Ollama)
+ollama:
+  api_url: http://127.0.0.1:11434
+  model: qwen2.5
+  max_tokens: 1024
+  timeout_seconds: 60
+
+# Настройки OCR для отсканированных документов
+ocr:
+  language: rus
+  dpi: 300
+
+# ЕСЭД Дело — заполните для реального режима
+esed:
+  login_url: ""
+  inbox_url: ""
+  username: ""
+  password: ""
+  headless: true
+  profile_dir: "../profiles/esed"
+  selectors:
+    username: "#username"
+    password: "#password"
+    submit: "button[type=submit]"
+    item: "a.document-link"
+    document_text: "body"
+
+# Госпочта — заполните для реального режима
+gospochta:
+  login_url: ""
+  inbox_url: ""
+  username: ""
+  password: ""
+  headless: true
+  profile_dir: "../profiles/gospochta"
+  selectors:
+    username: "#username"
+    password: "#password"
+    submit: "button[type=submit]"
+    item: "a.mail-link"
+    document_text: "body"
+
+# Логирование
+logging:
+  level: INFO
+  file: ../output/minsport_agent.log

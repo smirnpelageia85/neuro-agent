@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% block title %}Протокол: {{ meeting.title }}{% endblock %}
+
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:22px;flex-wrap:wrap;gap:12px">
+  <div>
+    <a href="/" style="font-size:13px;color:#6B7280;text-decoration:none">← Все мероприятия</a>
+    <h2 style="font-size:20px;font-weight:700;color:#2C5F7A;margin-top:6px">{{ meeting.title }}</h2>
+    <p style="color:#6B7280;font-size:13px;margin-top:2px">
+      {{ meeting.date.strftime('%d.%m.%Y') }} &nbsp;·&nbsp;
+      {% if meeting.format.value == 'in_person' %}🏛 Очное
+      {% elif meeting.format.value == 'vks' %}📹 ВКС
+      {% elif meeting.format.value == 'mixed' %}🔀 Смешанный формат
+      {% elif meeting.format.value == 'phone' %}📞 Телефонное
+      {% else %}📱 Выездное{% endif %}
+      &nbsp;·&nbsp;
+      <span class="статус статус-готово" style="font-size:12px">✓ Протокол готов</span>
+    </p>
+  </div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap">
+    <a href="/export/{{ meeting.id }}/docx" class="кнопка кнопка-контур">📄 Скачать DOCX</a>
+    <a href="/export/{{ meeting.id }}/pdf" class="кнопка кнопка-контур">📑 Скачать PDF</a>
+  </div>
+</div>
+
+<div x-data="{ tab: 'summary' }">
+  <!-- Вкладки -->
+  <div class="вкладки">
+    <div class="вкладка" :class="{ 'активна': tab==='summary' }" @click="tab='summary'">📋 Краткая выписка</div>
+    <div class="вкладка" :class="{ 'активна': tab==='assignments' }" @click="tab='assignments'">
+      ✅ Поручения{% if assignments %} ({{ assignments|length }}){% endif %}
+    </div>
+    {% if can_edit %}
+    <div class="вкладка" :class="{ 'активна': tab==='full' }" @click="tab='full'">📝 Стенограмма</div>
+    <div class="вкладка" :class="{ 'активна': tab==='audio' }" @click="tab='audio'">🔊 Аудио</div>
+    {% endif %}
+  </div>
+
+  <!-- Краткая выписка из протокола -->
+  <div x-show="tab==='summary'" class="карточка">
+    <!-- Реквизиты протокола -->
+    <div style="border-bottom:1px solid #E5E0D8;padding-bottom:16px;margin-bottom:16px">
+      <div style="font-size:13px;color:#6B7280;margin-bottom:4px;text-transform:uppercase;letter-spacing:0.05em">
+        Администрация Губернатора Камчатского края
+      </div>
+      <div style="font-size:13px;color:#6B7280">
+        Протокол мероприятия от {{ meeting.date.strftime('%d.%m.%Y') }}
+      </div>
+    </div>
+
+    <div class="карточка-заголовок">Краткая выписка для руководства</div>
+    {% if protocol and protocol.summary %}
+      <p style="line-height:1.75;font-size:15px;color:#1A1A2E">{{ protocol.summary }}</p>
+    {% else %}
+      <p style="color:#9CA3AF">Анализ ещё не завершён или данные недоступны.</p>
+    {% endif %}
+  </div>
+
+  <!-- Поручения -->
+  <div x-show="tab==='assignments'" class="карточка">
+    <div class="карточка-заголовок">Поручения по итогам мероприятия</div>
+
+    {% if assignments %}
+      <div style="font-size:13px;color:#6B7280;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid #E5E0D8">
+        Всего поручений: <strong>{{ assignments|length }}</strong> &nbsp;·&nbsp;
+        Ожидают исполнения: <strong>{{ assignments|selectattr('status.value', 'equalto', 'pending')|list|length }}</strong> &nbsp;·&nbsp;
+        Подтверждено: <strong>{{ assignments|selectattr('status.value', 'equalto', 'confirmed')|list|length }}</strong>
+      </div>
+
+      {% for a in assignments %}
+      <div class="поручение" id="assignment-{{ a.id }}">
+        <div style="padding-top:2px;flex-shrink:0">
+          {% if a.status.value == 'confirmed' %}
+            <span title="Подтверждено сотрудником протокола"
+                  style="color:#27AE60;font-size:20px;cursor:default">✓</span>
+          {% elif can_edit %}
+            <button onclick="confirmAssignment({{ a.id }}, this)"
+                    style="width:22px;height:22px;border:2px solid #D1C9BC;border-radius:4px;background:none;cursor:pointer;transition:border-color 0.15s"
+                    title="Подтвердить исполнение поручения"
+                    onmouseover="this.style.borderColor='#27AE60'"
+                    onmouseout="this.style.borderColor='#D1C9BC'"></button>
+          {% else %}
+            <span style="color:#D1C9BC;font-size:18px">○</span>
+          {% endif %}
+        </div>
+        <div class="поручение-задача">
+          <div class="поручение-ответственный">Ответственный: {{ a.responsible }}</div>
+          <div style="margin-top:5px;font-size:15px">{{ a.task }}</div>
+          {% if a.deadline %}
+          <div class="поручение-срок">📅 Срок исполнения: {{ a.deadline.strftime('%d.%m.%Y') }}</div>
+          {% else %}
+          <div class="поручение-срок" style="color:#E67E22">⚠ Срок не указан — уточните у ответственного</div>
+          {% endif %}
+        </div>
+        <div style="flex-shrink:0">
+          {% if a.status.value == 'pending' %}
+            <span class="бейдж бейдж-reader">На исполнении</span>
+          {% elif a.status.value == 'confirmed' %}
+            <span class="бейдж бейдж-staff">Подтверждено</span>
+          {% else %}
+            <span class="бейдж бейдж-admin">Исполнено</span>
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    {% else %}
+      <p style="color:#9CA3AF;padding:20px 0;text-align:center">Поручения не зафиксированы.</p>
+    {% endif %}
+  </div>
+
+  <!-- Стенограмма (только для персонала) -->
+  {% if can_edit %}
+  <div x-show="tab==='full'" class="карточка">
+    <div class="карточка-заголовок">Стенограмма мероприятия</div>
+    <div style="font-size:13px;color:#6B7280;margin-bottom:16px">
+      Дословная запись хода мероприятия. Доступна только сотрудникам протокола и администраторам.
+    </div>
+    {% if segments %}
+      {% for seg in segments %}
+      <div class="реплика">
+        <div>
+          <span class="реплика-время">{{ seg.timestamp_str }}</span>
+          <span class="реплика-спикер">{{ seg.speaker_name }}</span>
+          {% if seg.speaker_position %}
+          <span style="font-size:12px;color:#9CA3AF"> · {{ seg.speaker_position }}</span>
+          {% endif %}
+          {% if seg.is_flagged %}
+          <span class="реплика-флаг" style="margin-left:8px">⭐ Ключевой момент</span>
+          {% endif %}
+        </div>
+        <div style="margin-top:5px;line-height:1.6;font-size:14px">{{ seg.text }}</div>
+      </div>
+      {% endfor %}
+    {% else %}
+      <p style="color:#9CA3AF;padding:20px 0">Стенограмма недоступна.</p>
+    {% endif %}
+  </div>
+
+  <div x-show="tab==='audio'" class="карточка">
+    <div class="карточка-заголовок">Аудиозапись мероприятия</div>
+    {% if meeting.audio_path %}
+    <audio controls style="width:100%;margin-top:8px">
+      <source src="/meetings/{{ meeting.id }}/audio">
+      Ваш браузер не поддерживает аудио.
+    </audio>
+    {% else %}
+      <p style="color:#9CA3AF">Аудиофайл не сохранён (тестовый режим).</p>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function confirmAssignment(id, btn) {
+  const resp = await fetch(`/protocols/assignments/${id}/confirm`, { method: 'POST' });
+  if (resp.ok) {
+    const container = document.getElementById(`assignment-${id}`);
+    btn.outerHTML = '<span title="Подтверждено" style="color:#27AE60;font-size:20px">✓</span>';
+    const badge = container.querySelector('.бейдж');
+    if (badge) { badge.className = 'бейдж бейдж-staff'; badge.textContent = 'Подтверждено'; }
+  }
+}
+</script>
+{% endblock %}

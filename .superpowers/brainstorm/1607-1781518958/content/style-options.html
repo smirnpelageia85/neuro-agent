@@ -1,0 +1,82 @@
+<h2>Выберите стиль оформления PDF</h2>
+<p class="subtitle">Как должна выглядеть инструкция для нового сотрудника?</p>
+
+<div class="cards">
+
+  <div class="card" data-choice="formal" onclick="toggleSelect(this)">
+    <div class="card-image" style="background:#f0f4f8;padding:16px;font-family:Georgia,serif;">
+      <div style="background:#1a3a6b;color:white;padding:12px 16px;font-size:13px;font-weight:bold;letter-spacing:1px;text-align:center;">
+        МИНИСТЕРСТВО СПОРТА<br>КАМЧАТСКОГО КРАЯ
+      </div>
+      <div style="padding:14px;border:1px solid #ccc;margin-top:8px;background:white;">
+        <div style="font-size:11px;color:#666;text-align:center;margin-bottom:4px;">ИНСТРУКЦИЯ ПОЛЬЗОВАТЕЛЯ</div>
+        <div style="font-size:14px;font-weight:bold;text-align:center;color:#1a3a6b;line-height:1.3;">
+          Агент ежедневного дайджеста
+        </div>
+        <div style="margin-top:10px;font-size:9px;color:#444;line-height:1.6;">
+          <div style="border-bottom:1px solid #eee;padding:3px 0;">1. Общие положения .............. 2</div>
+          <div style="border-bottom:1px solid #eee;padding:3px 0;">2. Запуск с флешки ............... 3</div>
+          <div style="border-bottom:1px solid #eee;padding:3px 0;">3. Установка программы ........... 6</div>
+          <div style="padding:3px 0;">4. Чтение отчёта ................. 9</div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>А — Официальный документ</h3>
+      <p>Строгое оформление в стиле государственного документа. Синяя шапка, оглавление, нумерация разделов. Подходит для официального утверждения и архива.</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="modern" onclick="toggleSelect(this)">
+    <div class="card-image" style="background:#f8f9ff;padding:16px;font-family:Arial,sans-serif;">
+      <div style="background:linear-gradient(135deg,#2563eb,#7c3aed);color:white;padding:14px 16px;border-radius:6px;">
+        <div style="font-size:9px;opacity:0.8;letter-spacing:1px;">МИНСПОРТ · КАМЧАТСКИЙ КРАЙ</div>
+        <div style="font-size:15px;font-weight:bold;margin-top:4px;">Дайджест-агент</div>
+        <div style="font-size:9px;opacity:0.8;margin-top:2px;">Руководство пользователя</div>
+      </div>
+      <div style="padding:10px 0;">
+        <div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #e5e7eb;">
+          <div style="width:24px;height:24px;background:#dbeafe;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;color:#2563eb;font-weight:bold;flex-shrink:0;">1</div>
+          <div style="font-size:10px;color:#374151;">Что делает агент</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #e5e7eb;">
+          <div style="width:24px;height:24px;background:#ede9fe;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;color:#7c3aed;font-weight:bold;flex-shrink:0;">2</div>
+          <div style="font-size:10px;color:#374151;">Запуск с флешки</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;padding:6px 0;">
+          <div style="width:24px;height:24px;background:#dcfce7;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;color:#16a34a;font-weight:bold;flex-shrink:0;">3</div>
+          <div style="font-size:10px;color:#374151;">Как читать отчёт</div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>Б — Современная презентация</h3>
+      <p>Цветные блоки, иконки, пошаговые схемы. Легко читается, интуитивно понятно. Современный вид, но выглядит неформально.</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="hybrid" onclick="toggleSelect(this)">
+    <div class="card-image" style="background:#f8f8f8;padding:16px;font-family:Arial,sans-serif;">
+      <div style="background:#1a3a6b;color:white;padding:10px 14px;">
+        <div style="font-size:9px;opacity:0.7;letter-spacing:1px;">МИНИСТЕРСТВО СПОРТА КАМЧАТСКОГО КРАЯ</div>
+        <div style="font-size:13px;font-weight:bold;margin-top:2px;">Агент ежедневного дайджеста</div>
+        <div style="font-size:9px;opacity:0.7;">Руководство пользователя · 2026</div>
+      </div>
+      <div style="padding:10px 0;">
+        <div style="background:#eff6ff;border-left:3px solid #1a3a6b;padding:8px 10px;margin-bottom:8px;border-radius:0 4px 4px 0;">
+          <div style="font-size:9px;font-weight:bold;color:#1a3a6b;text-transform:uppercase;letter-spacing:0.5px;">Шаг 1</div>
+          <div style="font-size:10px;color:#374151;margin-top:2px;">Вставьте флешку в компьютер</div>
+        </div>
+        <div style="background:#f0fdf4;border-left:3px solid #16a34a;padding:8px 10px;border-radius:0 4px 4px 0;">
+          <div style="font-size:9px;font-weight:bold;color:#16a34a;text-transform:uppercase;letter-spacing:0.5px;">Шаг 2</div>
+          <div style="font-size:10px;color:#374151;margin-top:2px;">Нажмите ТЕСТ.bat</div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>В — Сдержанный + наглядный</h3>
+      <p>Официальная шапка с названием министерства, внутри — цветные шаги и блоки-подсказки. Выглядит солидно и при этом легко читается.</p>
+    </div>
+  </div>
+
+</div>

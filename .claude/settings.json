@@ -2,7 +2,15 @@
   "permissions": {
     "allow": [
       "Bash(cat \"C:/Users/Мария Григорьевна/.claude/settings.json\" 2>&1 | head -50)",
-      "Read(//c/Users/Мария Григорьевна/.claude/**)"
+      "Read(//c/Users/Мария Григорьевна/.claude/**)",
+      "Bash(python -c \"import jinja2; print\\(jinja2.__version__\\); import fastapi; print\\(fastapi.__version__\\); import starlette; print\\(starlette.__version__\\)\")",
+      "Bash(python -c \"import jinja2; print\\('Jinja2:', jinja2.__version__\\)\")",
+      "Bash(pip show *)",
+      "Bash(python -c \"import starlette; print\\(starlette.__file__\\)\")",
+      "Read(//c/Users/Мария Григорьевна/AppData/Local/Programs/Python/Python311/Lib/site-packages/starlette/**)",
+      "Bash(python -c ' *)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:8000/auth/login)",
+      "Read(//c/Users/Мария Григорьевна/Desktop/**)"
     ],
     "additionalDirectories": [
       "C:\\Users\\Мария Григорьевна\\.claude\\plugins"

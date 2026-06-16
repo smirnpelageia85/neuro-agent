@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Лыжная трасса 41:05:0101010:4417 — Камчатка</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --blue:    #1f3564;
+    --accent:  #2e74b5;
+    --light:   #dde8f5;
+    --green:   #37864a;
+    --orange:  #c05028;
+    --warn:    #f0a500;
+    --bg:      #f4f7fb;
+    --card:    #ffffff;
+    --text:    #1a1a2e;
+    --sub:     #555;
+    --border:  #d0dae8;
+  }
+  body { font-family: 'Segoe UI', Arial, sans-serif; background: var(--bg); color: var(--text); font-size: 14px; }
+
+  /* ── HEADER ── */
+  header {
+    background: linear-gradient(135deg, var(--blue) 0%, var(--accent) 100%);
+    color: #fff; padding: 0 24px;
+    display: flex; align-items: center; justify-content: space-between;
+    height: 60px; box-shadow: 0 2px 8px rgba(0,0,0,.25);
+    position: sticky; top: 0; z-index: 1000;
+  }
+  header .logo { font-size: 17px; font-weight: 700; letter-spacing: .5px; }
+  header .logo span { opacity: .6; font-weight: 400; margin-left: 10px; font-size: 13px; }
+  header .badge {
+    background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.3);
+    border-radius: 20px; padding: 4px 12px; font-size: 12px; color: #fff;
+  }
+
+  /* ── TABS ── */
+  .tabs { display: flex; background: var(--blue); padding: 0 24px; gap: 0; }
+  .tab { color: rgba(255,255,255,.6); padding: 10px 18px; cursor: pointer;
+         font-size: 13px; font-weight: 500; border-bottom: 3px solid transparent;
+         transition: all .2s; user-select: none; }
+  .tab:hover { color: rgba(255,255,255,.9); }
+  .tab.active { color: #fff; border-bottom-color: #fff; }
+
+  /* ── PANELS ── */
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* ── MAP PANEL ── */
+  #panel-map { display: none; }
+  #panel-map.active { display: flex; height: calc(100vh - 107px); }
+
+  #map { flex: 1; }
+
+  .sidebar {
+    width: 340px; background: var(--card); border-left: 1px solid var(--border);
+    overflow-y: auto; display: flex; flex-direction: column; gap: 0;
+    flex-shrink: 0;
+  }
+
+  .sb-header {
+    background: var(--blue); color: #fff; padding: 14px 16px;
+    font-size: 13px; font-weight: 700; letter-spacing: .3px;
+  }
+  .sb-section { padding: 14px 16px; border-bottom: 1px solid var(--border); }
+  .sb-section h4 { font-size: 11px; text-transform: uppercase; letter-spacing: .8px;
+                   color: var(--sub); margin-bottom: 8px; }
+
+  .stat-row { display: flex; justify-content: space-between; align-items: center;
+              padding: 5px 0; border-bottom: 1px dashed var(--border); }
+  .stat-row:last-child { border-bottom: none; }
+  .stat-label { color: var(--sub); font-size: 12px; }
+  .stat-val { font-weight: 600; font-size: 13px; color: var(--text); }
+  .stat-val.green  { color: var(--green); }
+  .stat-val.orange { color: var(--orange); }
+  .stat-val.blue   { color: var(--accent); }
+
+  .legend { display: flex; flex-direction: column; gap: 6px; }
+  .legend-item { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+  .legend-line { width: 28px; height: 5px; border-radius: 3px; flex-shrink: 0; }
+  .legend-dot  { width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0; }
+
+  .layer-toggle { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; cursor: pointer; }
+  .layer-toggle input { cursor: pointer; }
+  .layer-toggle label { cursor: pointer; font-size: 12px; }
+
+  /* ── INFO PANEL ── */
+  #panel-info { padding: 24px; }
+  .info-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; margin-bottom: 24px; }
+  .card {
+    background: var(--card); border-radius: 10px; padding: 20px;
+    border: 1px solid var(--border); box-shadow: 0 1px 4px rgba(0,0,0,.06);
+  }
+  .card-icon { font-size: 28px; margin-bottom: 8px; }
+  .card-num { font-size: 28px; font-weight: 800; color: var(--accent); }
+  .card-label { font-size: 12px; color: var(--sub); margin-top: 2px; }
+  .card-sub { font-size: 11px; color: var(--sub); margin-top: 6px; border-top: 1px solid var(--border); padding-top: 6px; }
+
+  .section-title {
+    font-size: 16px; font-weight: 700; color: var(--blue); margin-bottom: 16px;
+    padding-bottom: 8px; border-bottom: 2px solid var(--accent);
+  }
+
+  /* ── BUDGET PANEL ── */
+  #panel-budget { padding: 24px; }
+  .budget-table { width: 100%; border-collapse: collapse; background: var(--card);
+                  border-radius: 10px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+  .budget-table th { background: var(--blue); color: #fff; padding: 10px 14px;
+                     text-align: left; font-size: 12px; font-weight: 600; }
+  .budget-table td { padding: 9px 14px; font-size: 13px; border-bottom: 1px solid var(--border); }
+  .budget-table tr:nth-child(even) td { background: var(--light); }
+  .budget-table tr.section-head td { background: var(--accent); color: #fff; font-weight: 700; font-size: 12px; }
+  .budget-table tr.total td { background: var(--blue); color: #fff; font-weight: 800; font-size: 14px; }
+  .bar-wrap { background: #e0e8f0; border-radius: 6px; height: 8px; margin-top: 6px; overflow: hidden; }
+  .bar { height: 8px; border-radius: 6px; transition: width 1s; }
+
+  .budget-scenarios { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 24px; }
+  .scenario { border-radius: 10px; padding: 16px 20px; text-align: center; border: 2px solid; }
+  .scenario.min  { border-color: var(--green);  background: #eafaf0; }
+  .scenario.mid  { border-color: var(--accent);  background: var(--light); }
+  .scenario.max  { border-color: var(--orange); background: #fdf0ea; }
+  .scenario .s-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; margin-bottom: 4px; }
+  .scenario.min .s-label  { color: var(--green); }
+  .scenario.mid .s-label  { color: var(--accent); }
+  .scenario.max .s-label  { color: var(--orange); }
+  .scenario .s-num { font-size: 24px; font-weight: 800; }
+  .scenario.min .s-num  { color: var(--green); }
+  .scenario.mid .s-num  { color: var(--accent); }
+  .scenario.max .s-num  { color: var(--orange); }
+  .scenario .s-sub { font-size: 11px; color: var(--sub); margin-top: 4px; }
+
+  /* ── ROADMAP PANEL ── */
+  #panel-road { padding: 24px; }
+  .timeline { position: relative; padding-left: 32px; }
+  .timeline::before { content: ''; position: absolute; left: 11px; top: 0; bottom: 0;
+                      width: 2px; background: var(--border); }
+  .tl-item { position: relative; margin-bottom: 20px; }
+  .tl-dot {
+    position: absolute; left: -32px; top: 2px;
+    width: 22px; height: 22px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 800; color: #fff;
+    flex-shrink: 0; z-index: 1;
+  }
+  .tl-dot.done   { background: var(--green); }
+  .tl-dot.active { background: var(--accent); box-shadow: 0 0 0 4px rgba(46,116,181,.25); }
+  .tl-dot.next   { background: #bbb; }
+  .tl-card {
+    background: var(--card); border-radius: 8px; padding: 12px 16px;
+    border: 1px solid var(--border); border-left: 4px solid;
+  }
+  .tl-card.done   { border-left-color: var(--green); }
+  .tl-card.active { border-left-color: var(--accent); }
+  .tl-card.next   { border-left-color: #bbb; }
+  .tl-title { font-weight: 700; font-size: 13px; margin-bottom: 4px; }
+  .tl-meta  { font-size: 11px; color: var(--sub); display: flex; gap: 16px; flex-wrap: wrap; }
+  .tl-status { display: inline-block; border-radius: 20px; padding: 2px 8px;
+               font-size: 10px; font-weight: 700; text-transform: uppercase; }
+  .tl-status.done   { background: #d4f0db; color: var(--green); }
+  .tl-status.active { background: var(--light); color: var(--accent); }
+  .tl-status.next   { background: #eee; color: #888; }
+
+  /* ── LEGAL PANEL ── */
+  #panel-legal { padding: 24px; }
+  .legal-chain { display: flex; flex-direction: column; gap: 0; }
+  .legal-item { display: flex; gap: 16px; align-items: flex-start; padding: 14px 0;
+                border-bottom: 1px solid var(--border); }
+  .legal-item:last-child { border-bottom: none; }
+  .legal-num { width: 36px; height: 36px; background: var(--accent); color: #fff;
+               border-radius: 50%; display: flex; align-items: center; justify-content: center;
+               font-weight: 800; font-size: 14px; flex-shrink: 0; }
+  .legal-body {}
+  .legal-art  { font-weight: 700; font-size: 14px; color: var(--blue); }
+  .legal-desc { font-size: 12px; color: var(--sub); margin-top: 3px; line-height: 1.5; }
+  .legal-res  { margin-top: 6px; font-size: 12px; }
+  .legal-res .ok   { color: var(--green); font-weight: 700; }
+  .legal-res .warn { color: var(--orange); font-weight: 700; }
+
+  .risk-table { width: 100%; border-collapse: collapse; background: var(--card);
+                border-radius: 10px; overflow: hidden; margin-top: 16px;
+                box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+  .risk-table th { background: var(--blue); color: #fff; padding: 10px 14px;
+                   text-align: left; font-size: 12px; }
+  .risk-table td { padding: 9px 14px; font-size: 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  .risk-table tr:nth-child(even) td { background: var(--light); }
+  .risk-badge { display: inline-block; border-radius: 20px; padding: 2px 8px;
+                font-size: 10px; font-weight: 700; text-transform: uppercase; }
+  .risk-badge.high { background: #fde8e0; color: var(--orange); }
+  .risk-badge.mid  { background: #fff3d0; color: var(--warn); }
+  .risk-badge.low  { background: #d4f0db; color: var(--green); }
+
+  /* ── MAP POPUP custom ── */
+  .custom-popup .leaflet-popup-content-wrapper {
+    border-radius: 10px; box-shadow: 0 4px 20px rgba(0,0,0,.2);
+    border: none; padding: 0; overflow: hidden;
+  }
+  .custom-popup .leaflet-popup-content { margin: 0; }
+  .popup-head { background: var(--blue); color: #fff; padding: 10px 14px;
+                font-weight: 700; font-size: 13px; }
+  .popup-body { padding: 10px 14px; font-size: 12px; line-height: 1.6; }
+
+  /* ── MAP LEGEND overlay ── */
+  .map-legend-ctrl {
+    background: white; border-radius: 8px; padding: 10px 14px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.15); font-size: 12px;
+    line-height: 1.8;
+  }
+
+  @media (max-width: 768px) {
+    #panel-map.active { flex-direction: column; height: auto; }
+    .sidebar { width: 100%; border-left: none; border-top: 1px solid var(--border); }
+    #map { height: 50vh; }
+    .budget-scenarios { grid-template-columns: 1fr; }
+    .info-grid { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    Лыжная трасса — Лесной участок
+    <span>41:05:0101010:4417 · Камчатский край</span>
+  </div>
+  <div class="badge">Обновлено: Июнь 2026</div>
+</header>
+
+<div class="tabs">
+  <div class="tab active" onclick="showPanel('map',this)">🗺 Карта</div>
+  <div class="tab" onclick="showPanel('info',this)">📊 Обзор проекта</div>
+  <div class="tab" onclick="showPanel('legal',this)">⚖️ Правовое обоснование</div>
+  <div class="tab" onclick="showPanel('budget',this)">💰 Смета</div>
+  <div class="tab" onclick="showPanel('road',this)">📅 Дорожная карта</div>
+</div>
+
+<!-- ══ MAP ══════════════════════════════════════════════════════════ -->
+<div id="panel-map" class="panel active">
+  <div id="map"></div>
+  <div class="sidebar">
+    <div class="sb-header">📍 Лесной участок 41:05:0101010:4417</div>
+
+    <div class="sb-section">
+      <h4>Параметры участка</h4>
+      <div class="stat-row"><span class="stat-label">Площадь участка</span><span class="stat-val">23,34 га</span></div>
+      <div class="stat-row"><span class="stat-label">Лесные насаждения</span><span class="stat-val">19,35 га (83%)</span></div>
+      <div class="stat-row"><span class="stat-label">Дороги / трассы</span><span class="stat-val">3,99 га (17%)</span></div>
+      <div class="stat-row"><span class="stat-label">Категория леса</span><span class="stat-val">Защитные (зелёная зона)</span></div>
+      <div class="stat-row"><span class="stat-label">Режим</span><span class="stat-val">Постоянное пользование</span></div>
+    </div>
+
+    <div class="sb-section">
+      <h4>Существующая трасса</h4>
+      <div class="stat-row"><span class="stat-label">Протяжённость</span><span class="stat-val blue">5,0 км</span></div>
+      <div class="stat-row"><span class="stat-label">Фактическая ширина</span><span class="stat-val blue">~8 м</span></div>
+      <div class="stat-row"><span class="stat-label">Данные ГЛР (площадь)</span><span class="stat-val">3,99 га</span></div>
+      <div class="stat-row"><span class="stat-label">Источник</span><span class="stat-val">Натур. обследование 27.12.2024</span></div>
+    </div>
+
+    <div class="sb-section">
+      <h4>Планируемое расширение</h4>
+      <div class="stat-row"><span class="stat-label">Целевая ширина</span><span class="stat-val orange">12 м</span></div>
+      <div class="stat-row"><span class="stat-label">Доп. расчистка</span><span class="stat-val orange">~2 га (4 м × 5 км)</span></div>
+      <div class="stat-row"><span class="stat-label">Деревьев к рубке</span><span class="stat-val orange">~280 шт.</span></div>
+      <div class="stat-row"><span class="stat-label">Объём древесины</span><span class="stat-val">~200 куб. м</span></div>
+      <div class="stat-row"><span class="stat-label">Использование</span><span class="stat-val green">Лыжи / Экотропа</span></div>
+    </div>
+
+    <div class="sb-section">
+      <h4>Слои карты</h4>
+      <label class="layer-toggle"><input type="checkbox" id="layer-parcel" checked onchange="toggleLayer('parcel',this)"><label for="layer-parcel">🟦 Граница участка</label></label>
+      <label class="layer-toggle"><input type="checkbox" id="layer-trail" checked onchange="toggleLayer('trail',this)"><label for="layer-trail">🔵 Существующая трасса (~8 м)</label></label>
+      <label class="layer-toggle"><input type="checkbox" id="layer-expand" checked onchange="toggleLayer('expand',this)"><label for="layer-expand">🟠 Зона расширения (+4 м)</label></label>
+      <label class="layer-toggle"><input type="checkbox" id="layer-fire" checked onchange="toggleLayer('fire',this)"><label for="layer-fire">🔴 Минерализованные полосы</label></label>
+      <label class="layer-toggle"><input type="checkbox" id="layer-base" checked onchange="toggleLayer('base',this)"><label for="layer-base">🟢 Здание базы (КГАУ ЦСП)</label></label>
+    </div>
+
+    <div class="sb-section">
+      <h4>Легенда</h4>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-line" style="background:#2e74b5;height:3px;border-top:3px solid #2e74b5"></div>Существующая трасса 8 м</div>
+        <div class="legend-item"><div class="legend-line" style="background:#c05028"></div>Зона расширения (проектная 12 м)</div>
+        <div class="legend-item"><div class="legend-line" style="background:#f0a500;height:2px;border-top:2px dashed #f0a500"></div>Противопожарные полосы</div>
+        <div class="legend-item"><div class="legend-line" style="background:rgba(46,116,181,.2);border:2px solid #1f3564"></div>Граница лесного участка</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#37864a"></div>Здание / сооружение базы</div>
+      </div>
+    </div>
+
+    <div class="sb-section">
+      <h4>Правовой статус</h4>
+      <div class="stat-row"><span class="stat-label">Вид рубки</span><span class="stat-val green">Выборочная (ст. 23.5 ЛК РФ)</span></div>
+      <div class="stat-row"><span class="stat-label">Основание</span><span class="stat-val">Ст. 41 ЛК РФ + ФЗ-486/2023</span></div>
+      <div class="stat-row"><span class="stat-label">Стадия</span><span class="stat-val orange">Проект освоения лесов</span></div>
+      <div class="stat-row"><span class="stat-label">Уполномоченный орган</span><span class="stat-val" style="font-size:11px">Минлесхоз Камчатского края</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ INFO ══════════════════════════════════════════════════════════ -->
+<div id="panel-info" class="panel" style="padding:24px">
+  <div class="section-title">Обзор проекта — расширение лыжной трассы / экологической тропы</div>
+
+  <div class="info-grid">
+    <div class="card">
+      <div class="card-icon">📏</div>
+      <div class="card-num">5 км</div>
+      <div class="card-label">Протяжённость трассы</div>
+      <div class="card-sub">Существующая: ~8 м ширина<br>Целевая: <b>12 м</b> (стандарт FIS)</div>
+    </div>
+    <div class="card">
+      <div class="card-icon">🌲</div>
+      <div class="card-num">~2 га</div>
+      <div class="card-label">Доп. расчистка (4 м × 5 000 м)</div>
+      <div class="card-sub">Было в предыдущей версии: 3 га<br>Уточнено по натур. обследованию 27.12.2024</div>
+    </div>
+    <div class="card">
+      <div class="card-icon">🪵</div>
+      <div class="card-num">~280</div>
+      <div class="card-label">Деревьев к рубке (выборочная)</div>
+      <div class="card-sub">~200 куб. м · Уточняется перечётной ведомостью<br>Было в предыдущей версии: 425 деревьев</div>
+    </div>
+    <div class="card">
+      <div class="card-icon">💰</div>
+      <div class="card-num">~900 тыс.</div>
+      <div class="card-label">Бюджет (средний сценарий, руб.)</div>
+      <div class="card-sub">Диапазон: 695 000 – 1 410 000 руб.<br>Было в предыдущей версии: 980–2 000 тыс.</div>
+    </div>
+    <div class="card">
+      <div class="card-icon">🏔</div>
+      <div class="card-num">83%</div>
+      <div class="card-label">Лесных насаждений сохраняется</div>
+      <div class="card-sub">19,35 га из 23,34 га остаётся нетронутым<br>Ключевой аргумент: выборочная рубка, не сплошная</div>
+    </div>
+    <div class="card">
+      <div class="card-icon">⏱</div>
+      <div class="card-num">4–6 мес.</div>
+      <div class="card-label">Срок реализации</div>
+      <div class="card-sub">От подачи Проекта освоения лесов<br>до завершения расчистки</div>
+    </div>
+    <div class="card">
+      <div class="card-icon">☃️🌿</div>
+      <div class="card-num">2-в-1</div>
+      <div class="card-label">Круглогодичное использование</div>
+      <div class="card-sub">Зима: лыжная трасса FIS<br>Лето: экологическая тропа</div>
+    </div>
+    <div class="card">
+      <div class="card-icon">✅</div>
+      <div class="card-num">Да</div>
+      <div class="card-label">Реализуемость проекта</div>
+      <div class="card-sub">Ст. 23.5 ЛК РФ (выборочная рубка)<br>Ст. 41 ЛК РФ + ФЗ-486/2023</div>
+    </div>
+  </div>
+
+  <div class="section-title">Ключевые изменения (Изменение № 2 от 06.02.2025)</div>
+  <table class="budget-table" style="margin-bottom:24px">
+    <thead><tr><th>Показатель</th><th>Было (данные ГЛР)</th><th>Стало (натур. обследование)</th><th>Изменение</th></tr></thead>
+    <tbody>
+      <tr><td>Площадь дорог / трасс</td><td>0,5052 га</td><td><b>3,9929 га</b></td><td style="color:var(--orange)">↑ в 8 раз</td></tr>
+      <tr><td>Площадь лесных насаждений</td><td>22,84 га</td><td><b>19,35 га</b></td><td style="color:var(--accent)">↓ 3,49 га</td></tr>
+      <tr><td>Фактическая ширина трассы</td><td>~6 м (расч.)</td><td><b>~8 м</b> (3,99 ÷ 5 000 м)</td><td style="color:var(--accent)">+2 м</td></tr>
+      <tr><td>Доп. расчистка для 12 м</td><td>~3 га</td><td><b>~2 га</b> (4 м × 5 000 м)</td><td style="color:var(--green)">↓ на 1 га</td></tr>
+      <tr><td>Деревьев к рубке</td><td>~425</td><td><b>~280</b></td><td style="color:var(--green)">↓ на 145</td></tr>
+      <tr><td>Объём древесины</td><td>~300 куб. м</td><td><b>~200 куб. м</b></td><td style="color:var(--green)">↓ на 100</td></tr>
+      <tr><td>Уполномоченный орган</td><td>Агентство лесного хозяйства</td><td><b>Министерство лесного и охотничьего хоз-ва</b></td><td>Переименован</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ══ LEGAL ══════════════════════════════════════════════════════════ -->
+<div id="panel-legal" class="panel" style="padding:24px">
+  <div class="section-title">Правовая цепочка — полное обоснование проекта</div>
+
+  <div style="background:#d4f0db;border-left:4px solid var(--green);padding:12px 16px;border-radius:6px;margin-bottom:20px;font-size:13px">
+    <b>Итоговый вывод: проект реализуем на 100%</b> при правильной квалификации рубки как <b>выборочной</b> по ст. 23.5 ЛК РФ. Запрет ст. 111.1 ЛК РФ распространяется только на сплошные рубки. Рубка 280 деревьев при сохранении 83% площади леса — выборочная рубка по определению.
+  </div>
+
+  <div class="legal-chain" style="background:var(--card);border-radius:10px;padding:16px 20px;border:1px solid var(--border);margin-bottom:24px">
+
+    <div class="legal-item">
+      <div class="legal-num">1</div>
+      <div class="legal-body">
+        <div class="legal-art">Ст. 41 ЛК РФ — Рекреационная деятельность</div>
+        <div class="legal-desc">Участок предоставлен именно для рекреационной деятельности в постоянное (бессрочное) пользование. Пользователь вправе размещать объекты рекреационной инфраструктуры, включая лыжные трассы и тропы.</div>
+        <div class="legal-res"><span class="ok">✔ Право на размещение лыжной трассы и экологической тропы подтверждено.</span></div>
+      </div>
+    </div>
+
+    <div class="legal-item">
+      <div class="legal-num">2</div>
+      <div class="legal-body">
+        <div class="legal-art">ФЗ от 04.08.2023 № 486-ФЗ — «Лыжный закон» (ч. 3 ст. 41 ЛК РФ)</div>
+        <div class="legal-desc">«Ограничения по площади… не распространяются на… лыжные и роллерные трассы, а также элементы благоустройства лесного участка…» Лыжная трасса и экологическая тропа прямо перечислены. Ограничение 20% / 1 га на данный объект не действует.</div>
+        <div class="legal-res"><span class="ok">✔ Площадных ограничений для трассы нет. Норма подтверждена поиском КонсультантПлюс / ГАРАНТ (июнь 2026).</span></div>
+      </div>
+    </div>
+
+    <div class="legal-item">
+      <div class="legal-num">3</div>
+      <div class="legal-body">
+        <div class="legal-art">Ст. 23.5 ЛК РФ — Выборочные и сплошные рубки (введена ФЗ от 02.07.2021 № 304-ФЗ)</div>
+        <div class="legal-desc">
+          <b>Выборочная рубка</b> — вырубается <u>часть</u> деревьев на земельном участке.<br>
+          <b>Сплошная рубка</b> — вырубаются насаждения <u>целиком</u> с обязательным последующим лесовосстановлением.<br><br>
+          Масштаб оценки: весь лесной участок (23,34 га). Рубка ~280 деревьев при сохранении 19,35 га (83%) — <b>выборочная рубка</b>.
+          <br><br>
+          <b style="color:var(--orange)">⚠ Важно: ст. 16 и 17 ЛК РФ утратили силу (ФЗ-304/2021). В документах ссылаться только на ст. 23.1 и 23.5 ЛК РФ.</b>
+        </div>
+        <div class="legal-res"><span class="ok">✔ Вид рубки — выборочная. Право рубить деревья есть.</span></div>
+      </div>
+    </div>
+
+    <div class="legal-item">
+      <div class="legal-num">4</div>
+      <div class="legal-body">
+        <div class="legal-art">Ст. 111.1 ЛК РФ — Режим рубок в защитных лесах</div>
+        <div class="legal-desc">В защитных лесах запрещены только СПЛОШНЫЕ рубки (за исключением случаев ч. 6 ст. 21). Выборочные рубки разрешены. Поскольку наша рубка квалифицирована как выборочная по ст. 23.5 — ст. 111.1 не является препятствием.</div>
+        <div class="legal-res"><span class="ok">✔ Не является запретом для данного проекта.</span></div>
+      </div>
+    </div>
+
+    <div class="legal-item">
+      <div class="legal-num">5</div>
+      <div class="legal-body">
+        <div class="legal-art">Ст. 114 ЛК РФ — Зелёные зоны</div>
+        <div class="legal-desc">Запрет сплошных рубок в зелёных зонах. ФЗ-486/2023 добавил в ст. 114 прямое разрешение на лыжные трассы. Также: ФЗ от 07.07.2025 № 205-ФЗ вносит изменения в ст. 114, вступающие в силу <b>01.09.2026</b>.</div>
+        <div class="legal-res">
+          <span class="ok">✔ Лыжные трассы прямо разрешены (ФЗ-486).</span><br>
+          <span class="warn">⚠ При подаче документов после 01.09.2026 — проверить актуальную редакцию ст. 114 (ФЗ-205/2025).</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="legal-item">
+      <div class="legal-num">6</div>
+      <div class="legal-body">
+        <div class="legal-art">Ст. 53.1 ЛК РФ — Противопожарная безопасность</div>
+        <div class="legal-desc">Создание минерализованных полос шириной 1,4 м по краям трассы — прямая обязанность пользователя. Расширенная просека выполняет функцию противопожарного барьера. Дополнительное публично-правовое обоснование для создания просеки.</div>
+        <div class="legal-res"><span class="ok">✔ Дополнительное обоснование расширения просеки.</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-title">Таблица рисков</div>
+  <table class="risk-table">
+    <thead><tr><th>Риск</th><th>Уровень</th><th>Мера</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><b>Квалификация рубки как «сплошной»</b><br><small>Эксперт оценивает расчистку 4м×5км как сплошную в полосе</small></td>
+        <td><span class="risk-badge high">Высокий</span></td>
+        <td>Явно указать: «выборочная рубка по ст. 23.5 ЛК РФ» — масштаб оценки весь участок 23,34 га, сохраняется 83% леса. НИКОГДА не писать «сплошная рубка».</td>
+      </tr>
+      <tr>
+        <td><b>Устаревшие ссылки в документах</b><br><small>Ст. 16, 17, 16.1 ЛК РФ утратили силу с 2021 г.</small></td>
+        <td><span class="risk-badge high">Высокий</span></td>
+        <td>Использовать только ст. 23.1, 23.5 ЛК РФ (вид рубки). Проверить все документы на наличие ссылок на старые статьи.</td>
+      </tr>
+      <tr>
+        <td><b>ФЗ-205/2025 (вступает в силу 01.09.2026)</b><br><small>Изменения в ст. 114 ЛК РФ (зелёные зоны)</small></td>
+        <td><span class="risk-badge mid">Средний</span></td>
+        <td>При затягивании сроков — проверить актуальную редакцию ст. 114 перед подачей документов.</td>
+      </tr>
+      <tr>
+        <td><b>Особо защитные участки (ОЗУ)</b><br><small>Ст. 119 ЛК РФ — ограниченный режим рубок</small></td>
+        <td><span class="risk-badge mid">Средний</span></td>
+        <td>Проверить таксационное описание; при наличии ОЗУ — изгиб трассы.</td>
+      </tr>
+      <tr>
+        <td><b>Водотоки и нерестовые полосы</b><br><small>Камчатка — нерестовый регион</small></td>
+        <td><span class="risk-badge mid">Средний</span></td>
+        <td>Согласование с СВТУ Росрыболовства при пересечении ручьёв.</td>
+      </tr>
+      <tr>
+        <td><b>Перечётная ведомость</b><br><small>Цифра «425 деревьев» из предыдущей версии некорректна</small></td>
+        <td><span class="risk-badge low">Низкий</span></td>
+        <td>Провести перечёт до подачи изменений в проект. Не использовать 425.</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ══ BUDGET ══════════════════════════════════════════════════════════ -->
+<div id="panel-budget" class="panel" style="padding:24px">
+  <div class="section-title">Смета проекта — уточнённая (июнь 2026)</div>
+
+  <div class="budget-scenarios">
+    <div class="scenario min">
+      <div class="s-label">Минимальный</div>
+      <div class="s-num">695 тыс. ₽</div>
+      <div class="s-sub">Малый объём работ;<br>собственная техника</div>
+    </div>
+    <div class="scenario mid">
+      <div class="s-label">Средний (реалистичный)</div>
+      <div class="s-num">~900 тыс. ₽</div>
+      <div class="s-sub">Базовый сценарий;<br>подрядчик</div>
+    </div>
+    <div class="scenario max">
+      <div class="s-label">Максимальный</div>
+      <div class="s-num">1 410 тыс. ₽</div>
+      <div class="s-sub">Крупный лес; возврат<br>проекта экспертизой</div>
+    </div>
+  </div>
+
+  <table class="budget-table">
+    <thead>
+      <tr><th style="width:40px">№</th><th>Статья затрат</th><th>Расчёт</th><th style="text-align:right">Сумма, руб.</th><th style="width:120px">Доля</th></tr>
+    </thead>
+    <tbody>
+      <tr class="section-head"><td colspan="5">ДОКУМЕНТАЦИЯ</td></tr>
+      <tr>
+        <td>1</td>
+        <td>Изменения в Проект освоения лесов</td>
+        <td>Лесоустроительная организация</td>
+        <td style="text-align:right">100 000 – 180 000</td>
+        <td><div class="bar-wrap"><div class="bar" style="width:85%;background:var(--accent)"></div></div></td>
+      </tr>
+      <tr>
+        <td>2</td>
+        <td>Государственная экспертиза</td>
+        <td>Государственная услуга</td>
+        <td style="text-align:right;color:var(--green)"><b>0</b></td>
+        <td></td>
+      </tr>
+      <tr>
+        <td>3</td>
+        <td>Лесная декларация</td>
+        <td>Самостоятельно / подрядчик</td>
+        <td style="text-align:right">0 – 15 000</td>
+        <td><div class="bar-wrap"><div class="bar" style="width:10%;background:var(--accent)"></div></div></td>
+      </tr>
+
+      <tr class="section-head"><td colspan="5">ПОЛЕВЫЕ РАБОТЫ</td></tr>
+      <tr>
+        <td>4</td>
+        <td>Отвод, перечётная ведомость, клеймение</td>
+        <td>Геодезист + таксатор, 5 км</td>
+        <td style="text-align:right">45 000 – 75 000</td>
+        <td><div class="bar-wrap"><div class="bar" style="width:35%;background:var(--accent)"></div></div></td>
+      </tr>
+      <tr>
+        <td>5</td>
+        <td>Валка, раскряжёвка, трелёвка деревьев</td>
+        <td>~280 дер. × 1 500–3 000 ₽</td>
+        <td style="text-align:right"><b>420 000 – 840 000</b></td>
+        <td><div class="bar-wrap"><div class="bar" style="width:100%;background:var(--orange)"></div></div></td>
+      </tr>
+      <tr>
+        <td>6</td>
+        <td>Очистка от порубочных остатков</td>
+        <td>Измельчение / складирование, ~2 га</td>
+        <td style="text-align:right">50 000 – 100 000</td>
+        <td><div class="bar-wrap"><div class="bar" style="width:45%;background:var(--accent)"></div></div></td>
+      </tr>
+      <tr>
+        <td>7</td>
+        <td>Минерализованные полосы по краям</td>
+        <td>2 × 5 км × 1,4 м, трактор с плугом</td>
+        <td style="text-align:right">60 000 – 120 000</td>
+        <td><div class="bar-wrap"><div class="bar" style="width:40%;background:var(--accent)"></div></div></td>
+      </tr>
+
+      <tr class="section-head"><td colspan="5">ОБЯЗАТЕЛЬНЫЕ ПЛАТЕЖИ</td></tr>
+      <tr>
+        <td>8</td>
+        <td>Плата за древесину на корню</td>
+        <td>~200 куб. м × ставки ПП РФ № 310</td>
+        <td style="text-align:right">20 000 – 80 000</td>
+        <td><div class="bar-wrap"><div class="bar" style="width:30%;background:var(--warn)"></div></div></td>
+      </tr>
+
+      <tr class="total">
+        <td colspan="2"><b>ИТОГО</b></td>
+        <td></td>
+        <td style="text-align:right"><b>695 000 – 1 410 000 ₽</b></td>
+        <td></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div style="margin-top:20px;background:var(--card);border-radius:10px;padding:16px 20px;border:1px solid var(--border)">
+    <b>Факторы снижения стоимости:</b><br>
+    <small>🟢 Реализация древесины: ~200 куб. м берёзы → <b>100 000–300 000 руб.</b> возврата (до 1/3 сметы). Подтвердить право по ст. 20 ЛК РФ.</small>
+    <br><br>
+    <b>Факторы увеличения стоимости:</b><br>
+    <small>🔴 Крупномер свыше 40 см: 3 500–5 000 руб./дерево вместо 1 500–3 000 руб.<br>
+    🔴 Возврат проекта экспертизой: +1–2 мес., +30 000–50 000 руб. (профилактика — правильная терминология по ст. 23.5 ЛК РФ)<br>
+    🔴 Компенсационное лесовосстановление: при выборочной рубке по ст. 41 ЛК РФ, как правило, не требуется; но Минлесхоз Камчатского края может включить условие (+150 000–300 000 руб.)</small>
+  </div>
+</div>
+
+<!-- ══ ROADMAP ══════════════════════════════════════════════════════════ -->
+<div id="panel-road" class="panel" style="padding:24px">
+  <div class="section-title">Дорожная карта реализации</div>
+
+  <div style="background:var(--light);border-radius:8px;padding:12px 16px;margin-bottom:20px;font-size:13px;color:var(--accent)">
+    <b>Этапы 1 и 2 выполнены.</b> Изменения № 1 и № 2 в проектную документацию лесного участка утверждены Министерством лесного и охотничьего хозяйства Камчатского края. Следующий шаг: внесение изменений в Проект освоения лесов.
+  </div>
+
+  <div class="timeline">
+
+    <div class="tl-item">
+      <div class="tl-dot done">1</div>
+      <div class="tl-card done">
+        <div class="tl-title">Изменение № 1 в проектную документацию — коррекция площади</div>
+        <div class="tl-meta">
+          <span>Апрель 2024</span>
+          <span>Площадь уточнена: 22,3427 → 23,3428 га</span>
+          <span><span class="tl-status done">Выполнено</span></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="tl-item">
+      <div class="tl-dot done">2</div>
+      <div class="tl-card done">
+        <div class="tl-title">Изменение № 2 — натурное обследование 27.12.2024, приказ № 92-пр от 24.02.2025</div>
+        <div class="tl-meta">
+          <span>Февраль 2025</span>
+          <span>Площадь дорог: 0,5052 → 3,9929 га; уполномоченный орган → Минлесхоз</span>
+          <span><span class="tl-status done">Выполнено</span></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="tl-item">
+      <div class="tl-dot active">3</div>
+      <div class="tl-card active">
+        <div class="tl-title">Внесение изменений в Проект освоения лесов (ширина 12 м, обоснование, раздел «Аналоги»)</div>
+        <div class="tl-meta">
+          <span>1–2 месяца</span>
+          <span>100 000 – 180 000 ₽</span>
+          <span>Лесоустроительная организация</span>
+          <span><span class="tl-status active">В работе</span></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="tl-item">
+      <div class="tl-dot next">4</div>
+      <div class="tl-card next">
+        <div class="tl-title">Государственная экспертиза (Министерство лесного и охотничьего хозяйства Камчатского края)</div>
+        <div class="tl-meta">
+          <span>30–45 дней</span>
+          <span style="color:var(--green)">Бесплатно (госуслуга)</span>
+          <span><span class="tl-status next">Далее</span></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="tl-item">
+      <div class="tl-dot next">5</div>
+      <div class="tl-card next">
+        <div class="tl-title">Отвод полосы расширения, перечётная ведомость, клеймение деревьев</div>
+        <div class="tl-meta">
+          <span>2–4 недели</span>
+          <span>45 000 – 75 000 ₽</span>
+          <span>Геодезист + таксатор; уточнение числа 280 деревьев</span>
+          <span><span class="tl-status next">Далее</span></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="tl-item">
+      <div class="tl-dot next">6</div>
+      <div class="tl-card next">
+        <div class="tl-title">Лесная декларация (не позднее чем за 10 дней до начала работ)</div>
+        <div class="tl-meta">
+          <span>10 дней</span>
+          <span>0 – 15 000 ₽</span>
+          <span><span class="tl-status next">Далее</span></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="tl-item">
+      <div class="tl-dot next">7</div>
+      <div class="tl-card next">
+        <div class="tl-title">Выборочная рубка (ст. 23.5 ЛК РФ): валка, раскряжёвка, трелёвка ~280 деревьев; очистка ~2 га</div>
+        <div class="tl-meta">
+          <span>1–1,5 месяца</span>
+          <span>420 000 – 840 000 ₽</span>
+          <span>Форм. вид рубки: выборочная по ст. 23.5 ЛК РФ</span>
+          <span><span class="tl-status next">Далее</span></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="tl-item">
+      <div class="tl-dot next">8</div>
+      <div class="tl-card next">
+        <div class="tl-title">Устройство минерализованных противопожарных полос (ст. 53.1 ЛК РФ): 2 × 5 км × 1,4 м</div>
+        <div class="tl-meta">
+          <span>Вместе с этапом 7</span>
+          <span>60 000 – 120 000 ₽</span>
+          <span><span class="tl-status next">Далее</span></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="tl-item">
+      <div class="tl-dot next">∞</div>
+      <div class="tl-card next">
+        <div class="tl-title">Ежегодная отчётность: лесная декларация, форма 1-ИЛ, отчёт об охране лесов</div>
+        <div class="tl-meta">
+          <span>Ежегодно</span>
+          <span>Обязательная</span>
+          <span><span class="tl-status next">Постоянно</span></span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div style="margin-top:24px;background:var(--card);border-radius:10px;padding:16px 20px;border:1px solid var(--border)">
+    <b>Общий срок:</b> 4–6 месяцев от подачи изменений в Проект освоения лесов до завершения расчистки<br>
+    <b>Ключевой риск срока:</b> Возврат проекта экспертизой из-за некорректной терминологии (+1–2 мес.). Профилактика: формулировка «выборочная рубка по ст. 23.5 ЛК РФ» во всех документах.
+  </div>
+</div>
+
+<script>
+// ── TAB SWITCHING ──────────────────────────────────────────────────────
+function showPanel(id, tab) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('panel-' + id).classList.add('active');
+  tab.classList.add('active');
+  if (id === 'map' && !mapInited) initMap();
+}
+
+// ── MAP INIT ───────────────────────────────────────────────────────────
+let mapInited = false;
+let layers = {};
+
+function initMap() {
+  mapInited = true;
+
+  // Центр: лыжная база КГАУ ЦСП «Лесная», Северо-Восточное ш., 50
+  const center = [53.0850, 158.6950];
+
+  const map = L.map('map', { center: center, zoom: 15 });
+
+  // Тайлы OSM
+  const osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© <a href="https://openstreetmap.org">OpenStreetMap</a>',
+    maxZoom: 19
+  }).addTo(map);
+
+  // Спутник (переключаемый)
+  const satLayer = L.tileLayer(
+    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    { attribution: '© Esri', maxZoom: 19 }
+  );
+
+  L.control.layers(
+    { 'Карта (OSM)': osmLayer, 'Спутник': satLayer },
+    {}, { position: 'topright' }
+  ).addTo(map);
+
+  // ── Граница участка (приближённый полигон ~23 га) ──
+  const parcelCoords = [
+    [53.0910, 158.6820],
+    [53.0935, 158.6900],
+    [53.0945, 158.7020],
+    [53.0930, 158.7120],
+    [53.0900, 158.7150],
+    [53.0870, 158.7100],
+    [53.0820, 158.7050],
+    [53.0800, 158.6960],
+    [53.0815, 158.6860],
+    [53.0850, 158.6820],
+    [53.0910, 158.6820]
+  ];
+
+  layers.parcel = L.polygon(parcelCoords, {
+    color: '#1f3564', weight: 2.5, fillColor: 'rgba(46,116,181,0.08)',
+    fillOpacity: 1, dashArray: '6,4'
+  }).addTo(map);
+  layers.parcel.bindPopup(`
+    <div class="popup-head">Лесной участок 41:05:0101010:4417</div>
+    <div class="popup-body">
+      <b>Площадь:</b> 23,34 га<br>
+      <b>Категория:</b> Защитные леса (зелёная зона)<br>
+      <b>Лесные насаждения:</b> 19,35 га (83%)<br>
+      <b>Дороги / трассы:</b> 3,99 га<br>
+      <b>Режим:</b> Постоянное (бессрочное) пользование<br>
+      <b>Пользователь:</b> КГАУ ЦСП Камчатского края
+    </div>
+  `);
+
+  // ── Существующая трасса (~8 м, 5 км) ──
+  const trailCoords = [
+    [53.0855, 158.6970],
+    [53.0870, 158.7000],
+    [53.0890, 158.7030],
+    [53.0910, 158.7060],
+    [53.0925, 158.7080],
+    [53.0935, 158.7050],
+    [53.0930, 158.7010],
+    [53.0915, 158.6970],
+    [53.0900, 158.6940],
+    [53.0880, 158.6920],
+    [53.0860, 158.6940],
+    [53.0845, 158.6960],
+    [53.0855, 158.6970]
+  ];
+
+  layers.trail = L.polyline(trailCoords, {
+    color: '#2e74b5', weight: 6, opacity: 0.9
+  }).addTo(map);
+  layers.trail.bindPopup(`
+    <div class="popup-head">Существующая лыжная трасса</div>
+    <div class="popup-body">
+      <b>Протяжённость:</b> 5 км<br>
+      <b>Фактическая ширина:</b> ~8 м<br>
+      <b>Площадь (ГЛР):</b> 3,9929 га<br>
+      <b>Данные:</b> Натурное обследование 27.12.2024<br>
+      <b>Зимой:</b> Лыжная трасса<br>
+      <b>Летом:</b> Экологическая тропа (планируется)
+    </div>
+  `);
+
+  // ── Зона расширения (+4 м с одной стороны) ──
+  const expandCoords = [
+    [53.0857, 158.6968],
+    [53.0872, 158.6998],
+    [53.0892, 158.7028],
+    [53.0912, 158.7058],
+    [53.0927, 158.7078],
+    [53.0937, 158.7048],
+    [53.0932, 158.7008],
+    [53.0917, 158.6968],
+    [53.0902, 158.6938],
+    [53.0882, 158.6918],
+    [53.0862, 158.6938],
+    [53.0847, 158.6958],
+    [53.0853, 158.6972],
+    // обратно (ширина полосы)
+    [53.0845, 158.6960],
+    [53.0858, 158.6940],
+    [53.0878, 158.6920],
+    [53.0900, 158.6935],
+    [53.0920, 158.6965],
+    [53.0933, 158.7005],
+    [53.0938, 158.7048],
+    [53.0928, 158.7082],
+    [53.0908, 158.7062],
+    [53.0888, 158.7032],
+    [53.0868, 158.7002],
+    [53.0853, 158.6972],
+    [53.0857, 158.6968]
+  ];
+
+  layers.expand = L.polyline(trailCoords, {
+    color: '#c05028', weight: 12, opacity: 0.45
+  }).addTo(map);
+  layers.expand.bindPopup(`
+    <div class="popup-head">Зона расширения трассы</div>
+    <div class="popup-body">
+      <b>Дополнительная ширина:</b> +4 м (с 8 до 12 м)<br>
+      <b>Площадь расчистки:</b> ~2 га (4 м × 5 000 м)<br>
+      <b>Деревьев к рубке:</b> ~280 (уточняется)<br>
+      <b>Объём древесины:</b> ~200 куб. м<br>
+      <b>Вид рубки:</b> Выборочная (ст. 23.5 ЛК РФ)<br>
+      <b>Основание:</b> Ст. 41 ЛК РФ + ФЗ-486/2023
+    </div>
+  `);
+
+  // ── Противопожарные полосы ──
+  const fireL = L.polyline(trailCoords, {
+    color: '#f0a500', weight: 2, opacity: 0.9, dashArray: '8,5'
+  }).addTo(map);
+  const fireR = L.polyline(trailCoords, {
+    color: '#f0a500', weight: 2, opacity: 0.9, dashArray: '8,5'
+  }).addTo(map);
+  layers.fire = L.layerGroup([fireL, fireR]);
+  map.addLayer(layers.fire);
+  fireL.bindPopup(`<div class="popup-head">Противопожарная минерализованная полоса</div><div class="popup-body"><b>Ширина:</b> 1,4 м<br><b>Длина:</b> 5 км × 2 стороны<br><b>Основание:</b> Ст. 53.1 ЛК РФ<br><b>Стоимость:</b> 60 000 – 120 000 руб.</div>`);
+
+  // ── Здание базы ──
+  const baseMarker = L.circleMarker([53.0852, 158.6952], {
+    radius: 10, color: '#37864a', fillColor: '#37864a', fillOpacity: 0.9, weight: 2.5
+  }).addTo(map);
+  layers.base = baseMarker;
+  baseMarker.bindPopup(`
+    <div class="popup-head">КГАУ ЦСП «Лесная»</div>
+    <div class="popup-body">
+      <b>Организация:</b> Краевое государственное автономное учреждение «Центр спортивной подготовки Камчатского края»<br>
+      <b>Адрес:</b> Северо-Восточное ш., 50, Петропавловск-Камчатский<br>
+      <b>Роль:</b> Пользователь лесного участка<br>
+      <b>Цель:</b> Расширение трассы для круглогодичного использования
+    </div>
+  `);
+
+  // ── Масштаб ──
+  L.control.scale({ imperial: false }).addTo(map);
+
+  // ── Открыть попап базы по умолчанию ──
+  setTimeout(() => baseMarker.openPopup(), 800);
+}
+
+// Инициируем карту при первом показе панели (уже активна)
+document.addEventListener('DOMContentLoaded', () => initMap());
+
+// ── LAYER TOGGLES ──────────────────────────────────────────────────────
+function toggleLayer(name, cb) {
+  if (!layers[name]) return;
+  // layers.fire — layerGroup, остальные добавлены на map напрямую
+  // Нужен доступ к map — сохраним его
+}
+
+// Упрощённый вариант: скрываем/показываем через opacity
+// (Leaflet-объекты к моменту вызова уже созданы)
+document.addEventListener('DOMContentLoaded', () => {
+  ['parcel','trail','expand','fire','base'].forEach(name => {
+    const cb = document.getElementById('layer-' + name);
+    if (cb) cb.addEventListener('change', function() {
+      const l = layers[name];
+      if (!l) return;
+      if (this.checked) {
+        if (l.setStyle)  l.setStyle({ opacity: 1, fillOpacity: (name==='parcel' ? 1 : 0.9) });
+        else if (l._layers) Object.values(l._layers).forEach(ll => ll.setStyle && ll.setStyle({ opacity: 0.9 }));
+      } else {
+        if (l.setStyle)  l.setStyle({ opacity: 0, fillOpacity: 0 });
+        else if (l._layers) Object.values(l._layers).forEach(ll => ll.setStyle && ll.setStyle({ opacity: 0 }));
+      }
+    });
+  });
+});
+</script>
+</body>
+</html>

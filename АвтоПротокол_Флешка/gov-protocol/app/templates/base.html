@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Протокол{% endblock %} — Автопротоколирование мероприятий | Администрация Губернатора Камчатского края</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/kamchatka.css">
+  <script src="https://unpkg.com/htmx.org@1.9.12" crossorigin="anonymous"></script>
+  <script defer src="https://unpkg.com/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</head>
+<body>
+
+{% if current_user %}
+<header class="шапка">
+  <div class="шапка-логотип">
+    🌋
+    <div>
+      Автопротоколирование
+      <span>Администрация Губернатора Камчатского края</span>
+    </div>
+  </div>
+
+  <form class="шапка-поиск" action="/search" method="get">
+    <input type="text" name="q" placeholder="🔍  Поиск по протоколам..."
+           value="{{ request.query_params.get('q', '') }}">
+    <input type="date" name="date_from" title="Дата с"
+           value="{{ request.query_params.get('date_from', '') }}">
+    <input type="date" name="date_to" title="Дата по"
+           value="{{ request.query_params.get('date_to', '') }}">
+    <button type="submit">Найти</button>
+  </form>
+
+  <nav class="шапка-меню">
+    <a href="/" class="шапка-ссылка">Мероприятия</a>
+    {% if current_user.role in ['admin', 'staff'] %}
+    <a href="/meetings/new" class="шапка-ссылка">+ Новое</a>
+    {% endif %}
+    {% if current_user.role == 'admin' %}
+    <a href="/admin/users" class="шапка-ссылка">Пользователи</a>
+    <a href="/admin/audit" class="шапка-ссылка">Журнал</a>
+    {% endif %}
+    <div class="шапка-пользователь">
+      {{ current_user.full_name.split()[0] }} &nbsp;·&nbsp;
+      <a href="/auth/logout" style="color:rgba(255,255,255,0.65)">Выйти</a>
+    </div>
+  </nav>
+</header>
+{% endif %}
+
+<main class="контент">
+  {% block content %}{% endblock %}
+</main>
+
+{% block scripts %}{% endblock %}
+</body>
+</html>

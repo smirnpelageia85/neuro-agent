@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Журнал действий{% endblock %}
+
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px">
+  <h2 style="font-size:22px;font-weight:700;color:#2C5F7A">Журнал действий</h2>
+  <span style="font-size:13px;color:#6B7280">Последние 200 записей</span>
+</div>
+
+<div class="карточка" style="padding:0">
+  <table class="таблица">
+    <thead>
+      <tr>
+        <th style="padding-left:20px">Дата и время</th>
+        <th>ФИО сотрудника</th>
+        <th>Должность / Роль</th>
+        <th>Действие</th>
+        <th>Подробности</th>
+        <th>IP-адрес</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for log in logs %}
+      <tr>
+        <td style="font-family:Consolas,monospace;font-size:12px;white-space:nowrap;padding-left:20px;color:#6B7280">
+          {{ log.created_at.strftime('%d.%m.%Y %H:%M:%S') }}
+        </td>
+        <td style="font-weight:600">{{ log.user_full_name or '—' }}</td>
+        <td style="font-size:12px;color:#6B7280">
+          {% if log.user_role == 'admin' %}<span class="бейдж бейдж-admin">Администратор</span>
+          {% elif log.user_role == 'staff' %}<span class="бейдж бейдж-staff">Сотрудник</span>
+          {% elif log.user_role == 'reader' %}<span class="бейдж бейдж-reader">Читатель</span>
+          {% else %}—{% endif %}
+        </td>
+        <td>
+          {% if log.action == 'login' %}
+            <span style="color:#27AE60;font-weight:600">🔑 Вход в систему</span>
+          {% elif log.action == 'logout' %}
+            <span style="color:#6B7280">🚪 Выход</span>
+          {% elif log.action == 'просмотр_протокола' %}
+            👁 Просмотр протокола
+          {% elif log.action == 'скачивание' %}
+            <span style="color:#C0392B">⬇️ Скачивание</span>
+          {% elif log.action == 'подтверждение_поручения' %}
+            ✅ Подтверждение поручения
+          {% elif log.action == 'создание_совещания' %}
+            📋 Создание совещания
+          {% else %}
+            {{ log.action }}
+          {% endif %}
+        </td>
+        <td style="font-size:12px;color:#6B7280;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
+          {{ log.detail or '—' }}
+        </td>
+        <td style="font-family:Consolas,monospace;font-size:12px;color:#9CA3AF">
+          {{ log.ip_address or '—' }}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

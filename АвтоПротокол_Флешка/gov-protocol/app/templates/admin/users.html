@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Пользователи{% endblock %}
+
+{% block content %}
+<h2 style="font-size:22px;font-weight:700;color:#2C5F7A;margin-bottom:24px">Управление пользователями</h2>
+
+<!-- Форма добавления -->
+<div class="карточка" style="margin-bottom:24px">
+  <div class="карточка-заголовок">Добавить нового пользователя</div>
+  <form method="post" action="/admin/users/add"
+        style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+    <div class="поле">
+      <label>ФИО (полностью)</label>
+      <input type="text" name="full_name" placeholder="Иванов Иван Иванович" required>
+    </div>
+    <div class="поле">
+      <label>Должность</label>
+      <input type="text" name="position" placeholder="Министр ЖКХ">
+    </div>
+    <div class="поле">
+      <label>Email (логин)</label>
+      <input type="email" name="email" placeholder="ivanov@kamgov.ru" required>
+    </div>
+    <div class="поле">
+      <label>Пароль</label>
+      <input type="password" name="password" placeholder="Минимум 8 символов" required minlength="8">
+    </div>
+    <div class="поле">
+      <label>Роль</label>
+      <select name="role">
+        <option value="reader">Читатель (только просмотр протоколов)</option>
+        <option value="staff">Сотрудник протокола (запись и редактирование)</option>
+        <option value="admin">Администратор (полный доступ)</option>
+      </select>
+    </div>
+    <div style="display:flex;align-items:flex-end">
+      <button type="submit" class="кнопка кнопка-основная">Добавить пользователя</button>
+    </div>
+  </form>
+</div>
+
+<!-- Список пользователей -->
+<div class="карточка" style="padding:0">
+  <table class="таблица">
+    <thead>
+      <tr>
+        <th style="padding-left:26px">ФИО</th>
+        <th>Должность</th>
+        <th>Email</th>
+        <th>Роль</th>
+        <th>Статус</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for u in users %}
+      <tr style="{% if not u.is_active %}opacity:0.45{% endif %}">
+        <td style="font-weight:600;padding-left:26px">{{ u.full_name }}</td>
+        <td style="color:#6B7280;font-size:13px">{{ u.position or '—' }}</td>
+        <td style="font-size:13px">{{ u.email }}</td>
+        <td>
+          {% if u.role.value == 'admin' %}
+            <span class="бейдж бейдж-admin">Администратор</span>
+          {% elif u.role.value == 'staff' %}
+            <span class="бейдж бейдж-staff">Сотрудник</span>
+          {% else %}
+            <span class="бейдж бейдж-reader">Читатель</span>
+          {% endif %}
+        </td>
+        <td>
+          {% if u.is_active %}
+            <span style="color:#27AE60;font-size:13px">● Активен</span>
+          {% else %}
+            <span style="color:#9CA3AF;font-size:13px">○ Заблокирован</span>
+          {% endif %}
+        </td>
+        <td style="padding-right:20px">
+          {% if u.id != current_user.id %}
+          <form method="post" action="/admin/users/{{ u.id }}/toggle" style="display:inline">
+            <button type="submit" class="кнопка кнопка-контур" style="font-size:12px;padding:5px 12px">
+              {{ 'Заблокировать' if u.is_active else 'Разблокировать' }}
+            </button>
+          </form>
+          {% else %}
+          <span style="font-size:12px;color:#9CA3AF">Вы</span>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

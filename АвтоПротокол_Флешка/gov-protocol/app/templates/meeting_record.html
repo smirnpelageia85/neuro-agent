@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% block title %}{{ meeting.title }}{% endblock %}
+
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:22px;gap:16px;flex-wrap:wrap">
+  <div>
+    <a href="/" style="font-size:13px;color:#6B7280;text-decoration:none">← Все мероприятия</a>
+    <h2 style="font-size:20px;font-weight:700;color:#2C5F7A;margin-top:6px">{{ meeting.title }}</h2>
+    <p style="color:#6B7280;font-size:13px;margin-top:2px">
+      {{ meeting.date.strftime('%d.%m.%Y') }} ·
+      {% if meeting.format.value == 'in_person' %}🏛 Очное
+      {% elif meeting.format.value == 'vks' %}📹 ВКС
+      {% elif meeting.format.value == 'mixed' %}🔀 Смешанный
+      {% elif meeting.format.value == 'phone' %}📞 Телефонное
+      {% else %}📱 Выездное{% endif %}
+    </p>
+  </div>
+
+  <div style="text-align:right">
+    {% if meeting.status.value == 'done' %}
+      <a href="/protocols/{{ meeting.id }}" class="кнопка кнопка-зелёная">✓ Открыть протокол</a>
+
+    {% elif meeting.status.value in ['transcribing', 'analyzing'] %}
+      <div class="статус статус-обработка" style="font-size:14px;padding:10px 20px">
+        {% if meeting.status.value == 'transcribing' %}⏳ Транскрипция...
+        {% else %}🤖 AI-анализ...{% endif %}
+      </div>
+      <p style="font-size:12px;color:#6B7280;margin-top:8px">Страница обновляется автоматически</p>
+
+    {% elif can_edit %}
+    <div x-data="{ mode: 'idle' }">
+
+      <!-- Кнопки выбора режима -->
+      <div x-show="mode === 'idle'" style="display:flex;flex-direction:column;gap:10px;align-items:flex-end">
+        <button class="кнопка кнопка-запись" @click="mode='test'">🎙 Запустить тест</button>
+        <div style="display:flex;gap:8px">
+          <label class="кнопка кнопка-контур" style="cursor:pointer;font-size:13px;padding:8px 14px">
+            📁 Загрузить аудио
+            <input type="file" accept="audio/*" style="display:none" onchange="uploadAudio(this, {{ meeting.id }})">
+          </label>
+        </div>
+        <p style="font-size:12px;color:#9CA3AF">Тест — mock-данные за 2 сек</p>
+      </div>
+
+      <!-- Режим теста: отправляем форму -->
+      <div x-show="mode === 'test'">
+        <div style="font-size:14px;font-weight:600;color:#C0392B;margin-bottom:10px">
+          <span class="индикатор-записи"></span> Запуск тестового режима...
+        </div>
+        <form id="test-form" method="post" action="/meetings/{{ meeting.id }}/start-test">
+          <button type="submit" class="кнопка кнопка-опасная">Подтвердить запуск</button>
+        </form>
+      </div>
+
+      <div id="upload-status" style="font-size:13px;color:#6B7280;margin-top:8px"></div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Транскрипция -->
+<div class="карточка">
+  <div class="карточка-заголовок">
+    Стенограмма мероприятия
+    {% if meeting.status.value in ['transcribing', 'analyzing'] %}
+    <span style="font-size:12px;font-weight:400;color:#6B7280;margin-left:8px">обновляется каждые 5 сек</span>
+    {% endif %}
+  </div>
+
+  <div id="segments"
+    {% if meeting.status.value in ['transcribing', 'analyzing'] %}
+    hx-get="/meetings/{{ meeting.id }}/segments-html"
+    hx-trigger="every 5s"
+    hx-swap="innerHTML"
+    {% endif %}>
+
+    {% if segments %}
+      {% for seg in segments %}
+      <div class="реплика" id="seg-{{ seg.id }}">
+        <div style="display:flex;align-items:center;gap:6px">
+          <span class="реплика-время">{{ seg.timestamp_str }}</span>
+          <span class="реплика-спикер">{{ seg.speaker_name }}</span>
+          {% if seg.speaker_position %}
+          <span style="font-size:12px;color:#9CA3AF">· {{ seg.speaker_position }}</span>
+          {% endif %}
+          {% if can_edit %}
+          <button onclick="flagSegment({{ seg.id }}, this)"
+                  style="margin-left:auto;background:none;border:none;cursor:pointer;font-size:16px;opacity:0.5"
+                  title="Отметить важное">
+            {% if seg.is_flagged %}⭐{% else %}☆{% endif %}
+          </button>
+          {% endif %}
+        </div>
+        <div style="margin-top:5px;line-height:1.6;font-size:14px">
+          {% if seg.is_flagged %}<span class="реплика-флаг">★ </span>{% endif %}{{ seg.text }}
+        </div>
+      </div>
+      {% endfor %}
+    {% else %}
+      <div style="text-align:center;padding:40px;color:#9CA3AF">
+        {% if meeting.status.value in ['transcribing', 'analyzing'] %}
+        <div style="font-size:32px;margin-bottom:12px">⏳</div>
+        <p>Ожидание транскрипции...</p>
+        {% else %}
+        <div style="font-size:32px;margin-bottom:12px">🎙</div>
+        <p>Нажмите «Запустить тест» чтобы начать</p>
+        {% endif %}
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+{% if meeting.status.value in ['transcribing', 'analyzing'] %}
+<script>
+  // Автообновление страницы когда статус изменится на done
+  setTimeout(() => location.reload(), 5000);
+</script>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function uploadAudio(input, meetingId) {
+  const file = input.files[0];
+  if (!file) return;
+  const status = document.getElementById('upload-status');
+  status.textContent = '⏳ Загрузка файла...';
+  const form = new FormData();
+  form.append('file', file);
+  try {
+    const resp = await fetch(`/meetings/${meetingId}/upload-audio`, { method: 'POST', body: form });
+    const data = await resp.json();
+    status.textContent = '✓ ' + (data.message || 'Загружено');
+    setTimeout(() => location.reload(), 1500);
+  } catch (e) {
+    status.textContent = '✗ Ошибка загрузки';
+  }
+}
+
+async function flagSegment(id, btn) {
+  const resp = await fetch(`/meetings/segments/${id}/flag`, { method: 'POST' });
+  const data = await resp.json();
+  btn.textContent = data.flagged ? '⭐' : '☆';
+  const textDiv = btn.closest('.реплика').querySelector('div:last-child');
+  if (data.flagged) {
+    if (!textDiv.querySelector('.реплика-флаг')) {
+      textDiv.insertAdjacentHTML('afterbegin', '<span class="реплика-флаг">★ </span>');
+    }
+  } else {
+    textDiv.querySelector('.реплика-флаг')?.remove();
+  }
+}
+</script>
+{% endblock %}

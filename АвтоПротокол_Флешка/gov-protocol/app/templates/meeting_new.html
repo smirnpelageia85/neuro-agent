@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Новое мероприятие{% endblock %}
+
+{% block content %}
+<div style="max-width:520px">
+  <h2 style="font-size:22px;font-weight:700;color:#2C5F7A;margin-bottom:6px">Новое мероприятие</h2>
+  <p style="color:#6B7280;font-size:13px;margin-bottom:24px">Заполните данные о мероприятии и нажмите «Создать»</p>
+
+  <div class="карточка">
+    <form method="post" action="/meetings/new">
+      <div class="поле">
+        <label>Наименование мероприятия</label>
+        <input type="text" name="title"
+               placeholder="Совещание у Губернатора по вопросам ЖКХ"
+               required autofocus>
+      </div>
+
+      <div class="поле">
+        <label>Формат проведения</label>
+        <select name="format">
+          <option value="in_person">🏛 Очное (зал заседаний)</option>
+          <option value="vks">📹 ВКС — видеоконференция (vks.kamgov)</option>
+          <option value="mixed">🔀 Смешанный формат (очное + ВКС)</option>
+          <option value="phone">📞 Телефонное совещание</option>
+          <option value="mobile">📱 Выездное мероприятие</option>
+        </select>
+      </div>
+
+      <div style="display:flex;gap:12px;margin-top:8px">
+        <button type="submit" class="кнопка кнопка-основная">Создать мероприятие</button>
+        <a href="/" class="кнопка кнопка-контур">Отмена</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
