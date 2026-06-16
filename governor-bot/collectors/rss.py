@@ -2,11 +2,17 @@ import feedparser
 from datetime import datetime, timedelta
 
 
+# Проверено вживую 17.06.2026 — оставлены только реально работающие ленты.
+# Telegram-каналы читаются через RSS-мост tg.i-c-a.su (my.telegram.org не нужен).
 _DEFAULT_FEEDS = [
+    # Федеральная повестка
     {"url": "https://www.rbc.ru/rss/news", "name": "РБК", "type": "federal"},
     {"url": "https://tass.ru/rss/v2.xml", "name": "ТАСС", "type": "federal"},
-    {"url": "https://kam24.ru/rss.xml", "name": "Kam24", "type": "regional"},
-    {"url": "https://www.kamchatka.gov.ru/rss/", "name": "Правительство Камчатки", "type": "regional"},
+    # Камчатка
+    {"url": "https://kamchatka.aif.ru/rss/all.php", "name": "АиФ-Камчатка", "type": "regional"},
+    {"url": "https://41.mchs.gov.ru/deyatelnost/press-centr/novosti/rss", "name": "МЧС Камчатки", "type": "regional"},
+    # Telegram-каналы через RSS-мост
+    {"url": "https://tg.i-c-a.su/rss/ejdailyru", "name": "Telegram @ejdailyru", "type": "federal"},
 ]
 
 

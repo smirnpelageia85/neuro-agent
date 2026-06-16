@@ -2,7 +2,7 @@ import asyncio
 import logging
 from datetime import time, datetime
 from telegram import Update
-from telegram.ext import Application, CommandHandler, ContextTypes
+from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes
 from telegram.constants import ParseMode
 import pytz
 
@@ -21,6 +21,18 @@ logging.basicConfig(
 )
 
 _KAMCHATKA_TZ = pytz.timezone("Asia/Kamchatka")
+
+
+def _args(update: Update) -> list:
+    """Извлечь аргументы команды из текста сообщения.
+
+    Telegram запрещает кириллические /команды, поэтому мы ловим их через
+    MessageHandler — а значит context.args не заполняется и парсим текст сами.
+    Пример: "/тема рыба треска" -> ["рыба", "треска"].
+    """
+    text = (update.message.text or "").strip()
+    parts = text.split()
+    return parts[1:] if len(parts) > 1 else []
 
 
 async def _generate_digest() -> str:
@@ -142,10 +154,11 @@ async def cmd_now(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def cmd_topic(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not context.args:
+    args = _args(update)
+    if not args:
         await update.message.reply_text("Использование: /тема слово\nПример: /тема рыба")
         return
-    keyword = " ".join(context.args).lower()
+    keyword = " ".join(args).lower()
     cfg = get_config()
     all_items = fetch_rss() + fetch_youtube(cfg["youtube"]["api_key"])
     matched = [i for i in all_items if keyword in i.get("title", "").lower() or keyword in i.get("summary", "").lower()]
@@ -196,10 +209,11 @@ async def cmd_negative(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def cmd_add_channel(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not context.args:
+    args = _args(update)
+    if not args:
         await update.message.reply_text("Использование: /добавить\\_канал @имя\\_канала")
         return
-    username = context.args[0].lstrip("@")
+    username = args[0].lstrip("@")
     if storage.add_channel(username):
         await update.message.reply_text(f"✅ Канал @{username} добавлен в мониторинг.")
     else:
@@ -207,10 +221,11 @@ async def cmd_add_channel(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def cmd_remove_channel(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not context.args:
+    args = _args(update)
+    if not args:
         await update.message.reply_text("Использование: /удалить\\_канал @имя\\_канала")
         return
-    username = context.args[0].lstrip("@")
+    username = args[0].lstrip("@")
     if storage.remove_channel(username):
         await update.message.reply_text(f"✅ Канал @{username} удалён из мониторинга.")
     else:
@@ -227,14 +242,15 @@ async def cmd_my_channels(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def cmd_save(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not context.args:
+    args = _args(update)
+    if not args:
         await update.message.reply_text("Использование: /добавить ссылка")
         return
-    url = context.args[0]
+    url = args[0]
     if not url.startswith("http"):
         await update.message.reply_text("⚠️ Укажите корректную ссылку, начинающуюся с http.")
         return
-    title = " ".join(context.args[1:]) if len(context.args) > 1 else None
+    title = " ".join(args[1:]) if len(args) > 1 else None
     storage.add_saved_item(url, title)
     await update.message.reply_text("✅ Материал сохранён — войдёт в следующий дайджест.")
 
@@ -253,10 +269,11 @@ async def cmd_saved(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def cmd_set_time(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not context.args or not _valid_time(context.args[0]):
+    args = _args(update)
+    if not args or not _valid_time(args[0]):
         await update.message.reply_text("Использование: /время HH:MM\nПример: /время 08:30")
         return
-    new_time = context.args[0]
+    new_time = args[0]
     storage.set_setting("digest_time", new_time)
     _schedule_digest(context.application, new_time)
     await update.message.reply_text(
@@ -292,20 +309,31 @@ def main():
 
     app = Application.builder().token(cfg["telegram"]["bot_token"]).build()
 
+    # /start — латиница, работает через обычный CommandHandler.
     app.add_handler(CommandHandler("start", cmd_start))
-    app.add_handler(CommandHandler("помощь", cmd_help))
-    app.add_handler(CommandHandler("утро", cmd_morning))
-    app.add_handler(CommandHandler("сейчас", cmd_now))
-    app.add_handler(CommandHandler("тема", cmd_topic))
-    app.add_handler(CommandHandler("репутация", cmd_reputation))
-    app.add_handler(CommandHandler("негатив", cmd_negative))
-    app.add_handler(CommandHandler("добавить_канал", cmd_add_channel))
-    app.add_handler(CommandHandler("удалить_канал", cmd_remove_channel))
-    app.add_handler(CommandHandler("мои_каналы", cmd_my_channels))
-    app.add_handler(CommandHandler("добавить", cmd_save))
-    app.add_handler(CommandHandler("сохранённое", cmd_saved))
-    app.add_handler(CommandHandler("время", cmd_set_time))
-    app.add_handler(CommandHandler("время_сейчас", cmd_current_time))
+
+    # Русские /команды Telegram не поддерживает как настоящие команды,
+    # поэтому ловим их как текст через регулярные выражения.
+    # ВАЖНО: более длинные/специфичные шаблоны идут ПЕРВЫМИ
+    # (/время_сейчас раньше /время, /добавить_канал раньше /добавить),
+    # т.к. внутри группы срабатывает только первый совпавший обработчик.
+    russian_commands = [
+        (r"^/помощь", cmd_help),
+        (r"^/утро", cmd_morning),
+        (r"^/сейчас", cmd_now),
+        (r"^/тема", cmd_topic),
+        (r"^/репутация", cmd_reputation),
+        (r"^/негатив", cmd_negative),
+        (r"^/добавить_канал", cmd_add_channel),
+        (r"^/удалить_канал", cmd_remove_channel),
+        (r"^/мои_каналы", cmd_my_channels),
+        (r"^/время_сейчас", cmd_current_time),
+        (r"^/сохранённое", cmd_saved),
+        (r"^/добавить", cmd_save),
+        (r"^/время", cmd_set_time),
+    ]
+    for pattern, handler in russian_commands:
+        app.add_handler(MessageHandler(filters.Regex(pattern), handler))
 
     digest_time = storage.get_setting("digest_time", cfg["schedule"]["digest_time"])
     _schedule_digest(app, digest_time)
