@@ -5,3 +5,14 @@ logs/
 __pycache__/
 *.pyc
 .env
+
+# Служебные скрипты с паролями/секретами и временные тесты (не коммитим)
+deploy_to_vps.py
+update_vps.py
+ssh_test.py
+check_logs.py
+check_errors.py
+probe_rss.py
+probe_tg.py
+smoke_test.py
+time_test.py

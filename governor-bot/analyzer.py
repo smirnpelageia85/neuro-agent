@@ -2,12 +2,17 @@ import json
 import anthropic
 
 _BATCH_SIZE = 10
+# Ограничение объёма анализа ради скорости: дайджест всё равно показывает
+# лишь ~20 материалов, а каждые 10 штук — это отдельный запрос к Claude (~8 сек).
+# 40 материалов = 4 запроса = ~30-40 сек вместо 3 минут на 141 материале.
+_MAX_ANALYZE = 40
 
 
 def analyze_items(items: list, api_key: str, governor_name: str) -> list:
     if not items:
         return []
 
+    items = items[:_MAX_ANALYZE]
     client = anthropic.Anthropic(api_key=api_key)
     analyzed = []
 

@@ -51,8 +51,14 @@ async def _generate_digest() -> str:
         channels,
     ) if channels else []
 
-    all_items = rss_items + yt_items + tg_items
-    logging.info(f"Collected {len(all_items)} items total")
+    # Приоритизация ради скорости и релевантности: сначала Камчатка (regional +
+    # Telegram), затем федеральная повестка, затем видео. Анализатор берёт первые 40.
+    regional = [i for i in (rss_items + tg_items) if i.get("type") in ("regional", "telegram")]
+    federal = [i for i in rss_items if i.get("type") == "federal"]
+    all_items = regional[:22] + federal[:13] + yt_items[:5]
+    logging.info(f"Collected {len(rss_items + yt_items + tg_items)} items, "
+                 f"selected {len(all_items)} for analysis "
+                 f"({len(regional)} regional / {len(federal)} federal)")
 
     analyzed = analyzer.analyze_items(all_items, cfg["claude"]["api_key"], cfg["governor"]["name"])
     reputation = analyzer.calculate_reputation(analyzed)
@@ -66,13 +72,34 @@ async def _generate_digest() -> str:
     return digest
 
 
+def _split_chunks(text: str, limit: int = 3500) -> list:
+    """Разбить длинный текст на части по границам строк (не рвём ссылки)."""
+    chunks, current = [], ""
+    for line in text.split("\n"):
+        if len(current) + len(line) + 1 > limit:
+            chunks.append(current)
+            current = ""
+        current += line + "\n"
+    if current.strip():
+        chunks.append(current)
+    return chunks
+
+
+async def _safe_send(bot, chat_id: int, text: str):
+    """Отправить с Markdown; если спецсимволы ломают разметку — отправить как есть."""
+    for chunk in _split_chunks(text):
+        try:
+            await bot.send_message(chat_id=chat_id, text=chunk, parse_mode=ParseMode.MARKDOWN)
+        except Exception as e:
+            logging.warning(f"Markdown send failed ({e}); отправляю без форматирования")
+            await bot.send_message(chat_id=chat_id, text=chunk)
+
+
 async def _send_digest_to_governor(bot, chat_id: int):
-    await bot.send_message(chat_id=chat_id, text="⏳ Готовлю дайджест...")
+    await bot.send_message(chat_id=chat_id, text="⏳ Готовлю дайджест, это займёт около минуты...")
     try:
         digest = await _generate_digest()
-        chunks = [digest[i:i + 4000] for i in range(0, len(digest), 4000)]
-        for chunk in chunks:
-            await bot.send_message(chat_id=chat_id, text=chunk, parse_mode=ParseMode.MARKDOWN)
+        await _safe_send(bot, chat_id, digest)
     except Exception as e:
         logging.error(f"Digest generation error: {e}")
         await bot.send_message(chat_id=chat_id, text=f"⚠️ Ошибка при формировании дайджеста: {e}")
