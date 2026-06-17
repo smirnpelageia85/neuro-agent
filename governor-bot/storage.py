@@ -11,6 +11,9 @@ def get_db():
     try:
         yield conn
         conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
     finally:
         conn.close()
 
@@ -127,6 +130,8 @@ def mark_saved_items_included():
 
 
 def get_digest_history(days: int = 7) -> list[dict]:
+    if days < 1:
+        raise ValueError("days must be >= 1")
     from datetime import date, timedelta
     cutoff = (date.today() - timedelta(days=days - 1)).strftime("%Y-%m-%d")
     with get_db() as conn:
