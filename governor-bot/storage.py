@@ -32,6 +32,7 @@ def init_db():
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 date TEXT NOT NULL,
                 content TEXT NOT NULL,
+                reputation_score INTEGER,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             );
             CREATE TABLE IF NOT EXISTS saved_items (
@@ -42,6 +43,11 @@ def init_db():
                 saved_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             );
         """)
+    try:
+        with get_db() as conn:
+            conn.execute("ALTER TABLE digest_history ADD COLUMN reputation_score INTEGER")
+    except Exception:
+        pass  # column already exists
 
 
 def get_setting(key: str, default: str = None) -> str:
@@ -86,11 +92,11 @@ def remove_channel(username: str) -> bool:
         return cur.rowcount > 0
 
 
-def save_digest(date: str, content: str):
+def save_digest(date: str, content: str, score: int = None):
     with get_db() as conn:
         conn.execute(
-            "INSERT INTO digest_history (date, content) VALUES (?, ?)",
-            (date, content)
+            "INSERT INTO digest_history (date, content, reputation_score) VALUES (?, ?, ?)",
+            (date, content, score)
         )
 
 
@@ -118,3 +124,25 @@ def get_saved_items(unincluded_only: bool = False) -> list:
 def mark_saved_items_included():
     with get_db() as conn:
         conn.execute("UPDATE saved_items SET included_in_digest = 1 WHERE included_in_digest = 0")
+
+
+def get_digest_history(days: int = 7) -> list[dict]:
+    from datetime import date, timedelta
+    cutoff = (date.today() - timedelta(days=days - 1)).strftime("%Y-%m-%d")
+    with get_db() as conn:
+        rows = conn.execute(
+            "SELECT date, content, reputation_score, created_at "
+            "FROM digest_history WHERE date >= ? ORDER BY date DESC",
+            (cutoff,)
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def get_digest_by_date(date_str: str) -> dict | None:
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT date, content, reputation_score, created_at "
+            "FROM digest_history WHERE date = ? ORDER BY created_at DESC LIMIT 1",
+            (date_str,)
+        ).fetchone()
+    return dict(row) if row else None
