@@ -3,17 +3,9 @@ import shutil
 from pathlib import Path
 
 import requests
-from reportlab.lib.colors import HexColor, white
-from reportlab.lib.enums import TA_CENTER, TA_LEFT
-from reportlab.lib.pagesizes import A4
-from reportlab.lib.styles import ParagraphStyle
-from reportlab.lib.units import cm
+from reportlab.lib.colors import HexColor
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.platypus import (
-    HRFlowable, Image, PageBreak, Paragraph, SimpleDocTemplate,
-    Spacer, Table, TableStyle,
-)
 
 # ── Цвета ─────────────────────────────────────────────────────────────────────
 NAVY      = HexColor('#1a3a6b')
@@ -56,7 +48,7 @@ def _ensure_font_file(filename: str, dest: Path) -> None:
     dest.write_bytes(r.content)
 
 
-def setup_fonts(assets_dir: Path) -> tuple[str, str]:
+def setup_fonts(assets_dir: Path | str) -> tuple[str, str]:
     """Register Cyrillic-capable fonts. Returns (regular_name, bold_name)."""
     assets_dir = Path(assets_dir)
     assets_dir.mkdir(parents=True, exist_ok=True)
