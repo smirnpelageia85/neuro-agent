@@ -7,6 +7,7 @@ from telegram.constants import ParseMode
 import pytz
 
 import storage
+import analytics
 import analyzer
 import digest_builder
 from config import load_config, get_config
@@ -64,12 +65,13 @@ async def _generate_digest() -> str:
     reputation = analyzer.calculate_reputation(analyzed)
     saved = storage.get_saved_items(unincluded_only=True)
 
+    score = reputation["score"]
     digest = digest_builder.build_digest(analyzed, weather, reputation, saved, cfg["governor"]["name"])
 
-    storage.save_digest(datetime.now().strftime("%Y-%m-%d"), digest)
+    storage.save_digest(datetime.now().strftime("%Y-%m-%d"), digest, score=score)
     storage.mark_saved_items_included()
 
-    return digest
+    return digest, score
 
 
 def _split_chunks(text: str, limit: int = 3500) -> list:
@@ -98,7 +100,22 @@ async def _safe_send(bot, chat_id: int, text: str):
 async def _send_digest_to_governor(bot, chat_id: int):
     await bot.send_message(chat_id=chat_id, text="⏳ Готовлю дайджест, это займёт около минуты...")
     try:
-        digest = await _generate_digest()
+        digest, score = await _generate_digest()
+
+        # Alert on sharp reputation drop
+        history = storage.get_digest_history(days=2)
+        yesterday_score = history[1]["reputation_score"] if len(history) >= 2 else None
+        if analytics.should_alert(today_score=score, yesterday_score=yesterday_score):
+            alert_text = (
+                f"⚠️ *РЕПУТАЦИОННЫЙ АЛЕРТ*\n\n"
+                f"Резкий рост негатива!\n"
+                f"Вчера: {yesterday_score}% позитив\n"
+                f"Сегодня: {score}% позитив\n"
+                f"Изменение: {score - yesterday_score}%\n\n"
+                f"Рекомендую проверить /негатив"
+            )
+            await bot.send_message(chat_id=chat_id, text=alert_text, parse_mode=ParseMode.MARKDOWN)
+
         await _safe_send(bot, chat_id, digest)
     except Exception as e:
         logging.error(f"Digest generation error: {e}")
@@ -146,7 +163,9 @@ async def cmd_help(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "/негатив — только негативные материалы\n\n"
         "*Аналитика:*\n"
         "/тема слово — новости по теме (пример: /тема рыба)\n"
-        "/репутация — репутационный счёт края\n\n"
+        "/репутация — репутационный счёт края\n"
+        "/неделя — аналитика за 7 дней\n"
+        "/история — прошлые дайджесты\n\n"
         "*Управление каналами:*\n"
         "/добавить\\_канал @канал — добавить Telegram-канал\n"
         "/удалить\\_канал @канал — убрать канал\n"
@@ -216,6 +235,37 @@ async def cmd_reputation(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"📰 Всего материалов: {rep['total']}",
         parse_mode=ParseMode.MARKDOWN,
     )
+
+
+async def cmd_week(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    history = storage.get_digest_history(days=7)
+    stats = analytics.weekly_stats(history)
+    text = analytics.format_week_message(history, stats)
+    await update.message.reply_text(text, parse_mode=ParseMode.MARKDOWN)
+
+
+async def cmd_history(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    args = _args(update)
+    if args:
+        date_str = args[0]
+        row = storage.get_digest_by_date(date_str)
+        if not row:
+            await update.message.reply_text(f"Дайджест за {date_str} не найден.")
+            return
+        header = f"📅 *Дайджест за {date_str}*\n\n"
+        await _safe_send(context.bot, update.effective_chat.id, header + row["content"])
+        return
+
+    history = storage.get_digest_history(days=7)
+    if not history:
+        await update.message.reply_text("История дайджестов пуста.")
+        return
+    lines = ["📅 *История дайджестов:*\n"]
+    for row in history:
+        score = row.get("reputation_score")
+        score_str = f" — {score}% позитив" if score is not None else ""
+        lines.append(f"• {row['date']}{score_str} → /история {row['date']}")
+    await update.message.reply_text("\n".join(lines), parse_mode=ParseMode.MARKDOWN)
 
 
 async def cmd_negative(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -351,6 +401,8 @@ def main():
         (r"^/тема", cmd_topic),
         (r"^/репутация", cmd_reputation),
         (r"^/негатив", cmd_negative),
+        (r"^/неделя", cmd_week),
+        (r"^/история", cmd_history),
         (r"^/добавить_канал", cmd_add_channel),
         (r"^/удалить_канал", cmd_remove_channel),
         (r"^/мои_каналы", cmd_my_channels),
