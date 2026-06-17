@@ -27,9 +27,11 @@ def init_db():
             );
             CREATE TABLE IF NOT EXISTS channels (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
-                username TEXT UNIQUE NOT NULL,
+                username TEXT NOT NULL,
+                platform TEXT NOT NULL DEFAULT 'telegram',
                 is_active INTEGER DEFAULT 1,
-                added_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                added_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE(username, platform)
             );
             CREATE TABLE IF NOT EXISTS digest_history (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -51,6 +53,11 @@ def init_db():
             conn.execute("ALTER TABLE digest_history ADD COLUMN reputation_score INTEGER")
     except Exception:
         pass  # column already exists
+    try:
+        with get_db() as conn:
+            conn.execute("ALTER TABLE channels ADD COLUMN platform TEXT NOT NULL DEFAULT 'telegram'")
+    except Exception:
+        pass  # column already exists
 
 
 def get_setting(key: str, default: str = None) -> str:
@@ -67,30 +74,42 @@ def set_setting(key: str, value: str):
         )
 
 
-def get_channels() -> list:
+def get_channels(platform: str = "telegram") -> list:
     with get_db() as conn:
         rows = conn.execute(
-            "SELECT username FROM channels WHERE is_active = 1"
+            "SELECT username FROM channels WHERE is_active = 1 AND platform = ?",
+            (platform,),
         ).fetchall()
         return [r["username"] for r in rows]
 
 
-def add_channel(username: str) -> bool:
+def get_all_channels() -> list:
+    with get_db() as conn:
+        rows = conn.execute(
+            "SELECT username, platform FROM channels WHERE is_active = 1 ORDER BY platform, username"
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+
+def add_channel(username: str, platform: str = "telegram") -> bool:
     username = username.lstrip("@")
     try:
         with get_db() as conn:
-            conn.execute("INSERT INTO channels (username) VALUES (?)", (username,))
+            conn.execute(
+                "INSERT INTO channels (username, platform) VALUES (?, ?)",
+                (username, platform),
+            )
         return True
     except sqlite3.IntegrityError:
         return False
 
 
-def remove_channel(username: str) -> bool:
+def remove_channel(username: str, platform: str = "telegram") -> bool:
     username = username.lstrip("@")
     with get_db() as conn:
         cur = conn.execute(
-            "UPDATE channels SET is_active = 0 WHERE username = ? AND is_active = 1",
-            (username,)
+            "UPDATE channels SET is_active = 0 WHERE username = ? AND platform = ? AND is_active = 1",
+            (username, platform),
         )
         return cur.rowcount > 0
 
