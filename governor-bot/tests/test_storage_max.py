@@ -52,3 +52,37 @@ def test_get_all_channels_returns_platform():
     rows = storage.get_all_channels()
     pairs = {(r["username"], r["platform"]) for r in rows}
     assert pairs == {("tg1", "telegram"), ("mx1", "max")}
+
+
+from datetime import datetime, timedelta
+
+
+def test_save_max_message_inserts_and_dedups():
+    assert storage.save_max_message("kanal", "m1", "Текст поста", "https://max.ru/kanal/1") is True
+    assert storage.save_max_message("kanal", "m1", "Текст поста", "https://max.ru/kanal/1") is False
+    msgs = storage.get_max_messages(["kanal"])
+    assert len(msgs) == 1
+    assert msgs[0]["text"] == "Текст поста"
+    assert msgs[0]["url"] == "https://max.ru/kanal/1"
+
+
+def test_get_max_messages_filters_by_channel():
+    storage.save_max_message("a", "1", "из a")
+    storage.save_max_message("b", "1", "из b")
+    msgs = storage.get_max_messages(["a"])
+    assert [m["channel"] for m in msgs] == ["a"]
+
+
+def test_get_max_messages_respects_hours_back():
+    storage.save_max_message("a", "old", "старое")
+    with storage.get_db() as conn:
+        old_ts = (datetime.utcnow() - timedelta(hours=48)).strftime("%Y-%m-%d %H:%M:%S")
+        conn.execute("UPDATE max_messages SET received_at = ? WHERE message_id = 'old'", (old_ts,))
+    storage.save_max_message("a", "new", "свежее")
+    msgs = storage.get_max_messages(["a"], hours_back=24)
+    assert [m["message_id"] for m in msgs] == ["new"]
+
+
+def test_get_max_messages_empty_for_unknown_channel():
+    storage.save_max_message("a", "1", "x")
+    assert storage.get_max_messages(["nope"]) == []

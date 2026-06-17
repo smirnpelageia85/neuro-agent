@@ -47,6 +47,15 @@ def init_db():
                 included_in_digest INTEGER DEFAULT 0,
                 saved_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             );
+            CREATE TABLE IF NOT EXISTS max_messages (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                channel TEXT NOT NULL,
+                message_id TEXT NOT NULL,
+                text TEXT NOT NULL,
+                url TEXT,
+                received_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE(channel, message_id)
+            );
         """)
     try:
         with get_db() as conn:
@@ -175,3 +184,32 @@ def get_digest_by_date(date_str: str) -> dict | None:
             (date_str,)
         ).fetchone()
     return dict(row) if row else None
+
+
+def save_max_message(channel: str, message_id: str, text: str, url: str = None) -> bool:
+    """Сохранить сообщение MAX в буфер. False — если такое уже есть (дубль)."""
+    try:
+        with get_db() as conn:
+            conn.execute(
+                "INSERT INTO max_messages (channel, message_id, text, url) VALUES (?, ?, ?, ?)",
+                (channel, message_id, text, url),
+            )
+        return True
+    except sqlite3.IntegrityError:
+        return False
+
+
+def get_max_messages(channels: list, hours_back: int = 24) -> list:
+    if not channels:
+        return []
+    from datetime import datetime, timedelta
+    cutoff = (datetime.utcnow() - timedelta(hours=hours_back)).strftime("%Y-%m-%d %H:%M:%S")
+    placeholders = ",".join("?" for _ in channels)
+    with get_db() as conn:
+        rows = conn.execute(
+            f"SELECT channel, message_id, text, url, received_at FROM max_messages "
+            f"WHERE channel IN ({placeholders}) AND received_at >= ? "
+            f"ORDER BY received_at DESC",
+            (*channels, cutoff),
+        ).fetchall()
+    return [dict(r) for r in rows]
