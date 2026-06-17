@@ -51,3 +51,30 @@ def test_section_header_returns_table(tmp_path):
     from generate_instruction import BLUE, get_styles, section_header, setup_fonts
     reg, bold = setup_fonts(tmp_path)
     assert isinstance(section_header('Раздел', BLUE, get_styles(reg, bold)), Table)
+
+
+def test_make_page_callback_returns_callable(tmp_path):
+    from generate_instruction import make_page_callback, setup_fonts
+    reg, bold = setup_fonts(tmp_path)
+    cb = make_page_callback(tmp_path, reg, bold)
+    assert callable(cb)
+
+
+def test_build_cover_appends_to_story(tmp_path):
+    from generate_instruction import build_cover, get_styles, setup_fonts
+    reg, bold = setup_fonts(tmp_path)
+    styles = get_styles(reg, bold)
+    story = []
+    build_cover(story, styles, tmp_path)
+    assert len(story) > 0
+
+
+def test_generate_pdf_creates_file(tmp_path):
+    assets = tmp_path / 'assets'
+    assets.mkdir()
+    from generate_instruction import generate_pdf, setup_fonts
+    setup_fonts(assets)
+    out = tmp_path / 'test_out.pdf'
+    generate_pdf(str(out), assets)
+    assert out.exists()
+    assert out.stat().st_size > 1000

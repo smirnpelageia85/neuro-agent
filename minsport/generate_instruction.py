@@ -9,7 +9,9 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import cm
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.platypus import Paragraph, Table, TableStyle
+from reportlab.lib.pagesizes import A4
+from reportlab.platypus import (HRFlowable, Image, PageBreak, Paragraph,
+                                SimpleDocTemplate, Spacer, Table, TableStyle)
 
 # ── Цвета ─────────────────────────────────────────────────────────────────────
 NAVY      = HexColor('#1a3a6b')
@@ -163,3 +165,100 @@ def section_header(title: str, color, styles: dict) -> Table:
         ('BOTTOMPADDING', (0, 0), (-1, -1), 10),
     ]))
     return t
+
+
+def make_page_callback(assets_dir: 'Path | str', font: str, bold: str):
+    """Returns a function that draws the navy header on every PDF page."""
+    assets_dir = Path(assets_dir)
+    ministry = 'Министерство спорта Камчатского края'
+
+    def on_page(canvas, doc):
+        canvas.saveState()
+        w, h = A4
+        bar_h = 1.8 * cm
+        # Navy top bar
+        canvas.setFillColor(NAVY)
+        canvas.rect(0, h - bar_h, w, bar_h, fill=1, stroke=0)
+        # Ministry name centered in bar
+        canvas.setFont(bold, 10)
+        canvas.setFillColor(white)
+        canvas.drawCentredString(w / 2, h - bar_h + 0.6 * cm, ministry)
+        # Left logo (герб)
+        gerb = assets_dir / 'gerb.png'
+        if gerb.exists():
+            canvas.drawImage(str(gerb), 0.4 * cm, h - bar_h + 0.15 * cm,
+                             width=1.4 * cm, height=1.4 * cm,
+                             preserveAspectRatio=True, mask='auto')
+        # Right logo (minsport)
+        logo = assets_dir / 'minsport_logo.png'
+        if logo.exists():
+            canvas.drawImage(str(logo), w - 2 * cm, h - bar_h + 0.15 * cm,
+                             width=1.4 * cm, height=1.4 * cm,
+                             preserveAspectRatio=True, mask='auto')
+        # Page number (bottom right, skip cover page 1)
+        if doc.page > 1:
+            canvas.setFont(font, 8)
+            canvas.setFillColor(GRAY)
+            canvas.drawRightString(w - 2 * cm, 1 * cm, f'Стр. {doc.page}')
+        canvas.restoreState()
+
+    return on_page
+
+
+def build_cover(story: list, styles: dict, assets_dir: 'Path | str') -> None:
+    """Стр. 1 — Обложка."""
+    assets_dir = Path(assets_dir)
+    story.append(Spacer(1, 3 * cm))
+
+    # Logos row on cover (larger)
+    gerb = assets_dir / 'gerb.png'
+    logo = assets_dir / 'minsport_logo.png'
+    if gerb.exists() or logo.exists():
+        cells = []
+        if gerb.exists():
+            cells.append(Image(str(gerb), width=3 * cm, height=3 * cm))
+        else:
+            cells.append(Spacer(3 * cm, 3 * cm))
+        cells.append(Spacer(1, 1))
+        if logo.exists():
+            cells.append(Image(str(logo), width=3 * cm, height=3 * cm))
+        else:
+            cells.append(Spacer(3 * cm, 3 * cm))
+        available = A4[0] - 4 * cm
+        t = Table([cells], colWidths=[3 * cm, available - 6 * cm, 3 * cm])
+        t.setStyle(TableStyle([('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+                                ('VALIGN', (0, 0), (-1, -1), 'MIDDLE')]))
+        story.append(t)
+        story.append(Spacer(1, 1.5 * cm))
+
+    story.append(Paragraph('Агент ежедневного<br/>дайджеста', styles['title']))
+    story.append(Spacer(1, 0.5 * cm))
+    story.append(HRFlowable(width='80%', thickness=2, color=NAVY, spaceAfter=12))
+    story.append(Paragraph('Руководство пользователя · 2026', styles['subtitle']))
+    story.append(Spacer(1, 0.5 * cm))
+    story.append(Paragraph(
+        'Министерство спорта Камчатского края',
+        styles['caption']))
+    story.append(PageBreak())
+
+
+def generate_pdf(output_path: str, assets_dir: 'Path | str' = None) -> None:
+    """Собирает и сохраняет PDF-инструкцию."""
+    if assets_dir is None:
+        assets_dir = Path(__file__).parent / 'assets'
+    assets_dir = Path(assets_dir)
+
+    reg, bold = setup_fonts(assets_dir)
+    styles    = get_styles(reg, bold)
+    on_page   = make_page_callback(assets_dir, reg, bold)
+
+    Path(output_path).parent.mkdir(parents=True, exist_ok=True)
+    doc = SimpleDocTemplate(
+        output_path,
+        pagesize=A4,
+        rightMargin=2 * cm, leftMargin=2 * cm,
+        topMargin=3 * cm,   bottomMargin=2 * cm,
+    )
+    story: list = []
+    build_cover(story, styles, assets_dir)
+    doc.build(story, onFirstPage=on_page, onLaterPages=on_page)
