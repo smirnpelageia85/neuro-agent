@@ -36,7 +36,7 @@ def _args(update: Update) -> list:
     return parts[1:] if len(parts) > 1 else []
 
 
-async def _generate_digest() -> str:
+async def _generate_digest() -> tuple[str, int]:
     cfg = get_config()
     logging.info("Generating digest...")
 
