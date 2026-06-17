@@ -205,27 +205,23 @@ def make_page_callback(assets_dir: 'Path | str', font: str, bold: str):
     return on_page
 
 
-def build_cover(story: list, styles: dict, assets_dir: 'Path | str') -> None:
+def build_cover(story: list, styles: dict, assets_dir: 'Path | str',
+                page_width: float = A4[0] - 4 * cm) -> None:
     """Стр. 1 — Обложка."""
     assets_dir = Path(assets_dir)
     story.append(Spacer(1, 3 * cm))
 
-    # Logos row on cover (larger)
     gerb = assets_dir / 'gerb.png'
     logo = assets_dir / 'minsport_logo.png'
-    if gerb.exists() or logo.exists():
-        cells = []
-        if gerb.exists():
-            cells.append(Image(str(gerb), width=3 * cm, height=3 * cm))
-        else:
-            cells.append(Spacer(3 * cm, 3 * cm))
-        cells.append(Spacer(1, 1))
-        if logo.exists():
-            cells.append(Image(str(logo), width=3 * cm, height=3 * cm))
-        else:
-            cells.append(Spacer(3 * cm, 3 * cm))
-        available = A4[0] - 4 * cm
-        t = Table([cells], colWidths=[3 * cm, available - 6 * cm, 3 * cm])
+    has_gerb = gerb.exists()
+    has_logo = logo.exists()
+    if has_gerb or has_logo:
+        cells = [
+            Image(str(gerb), width=3 * cm, height=3 * cm) if has_gerb else Spacer(3 * cm, 3 * cm),
+            Spacer(1, 1),
+            Image(str(logo), width=3 * cm, height=3 * cm) if has_logo else Spacer(3 * cm, 3 * cm),
+        ]
+        t = Table([cells], colWidths=[3 * cm, page_width - 6 * cm, 3 * cm])
         t.setStyle(TableStyle([('ALIGN', (0, 0), (-1, -1), 'CENTER'),
                                 ('VALIGN', (0, 0), (-1, -1), 'MIDDLE')]))
         story.append(t)
@@ -236,9 +232,7 @@ def build_cover(story: list, styles: dict, assets_dir: 'Path | str') -> None:
     story.append(HRFlowable(width='80%', thickness=2, color=NAVY, spaceAfter=12))
     story.append(Paragraph('Руководство пользователя · 2026', styles['subtitle']))
     story.append(Spacer(1, 0.5 * cm))
-    story.append(Paragraph(
-        'Министерство спорта Камчатского края',
-        styles['caption']))
+    story.append(Paragraph('Министерство спорта Камчатского края', styles['caption']))
     story.append(PageBreak())
 
 
@@ -260,5 +254,6 @@ def generate_pdf(output_path: str, assets_dir: 'Path | str' = None) -> None:
         topMargin=3 * cm,   bottomMargin=2 * cm,
     )
     story: list = []
-    build_cover(story, styles, assets_dir)
+    content_width = A4[0] - 4 * cm  # 2cm margins each side
+    build_cover(story, styles, assets_dir, page_width=content_width)
     doc.build(story, onFirstPage=on_page, onLaterPages=on_page)

@@ -53,20 +53,43 @@ def test_section_header_returns_table(tmp_path):
     assert isinstance(section_header('Раздел', BLUE, get_styles(reg, bold)), Table)
 
 
-def test_make_page_callback_returns_callable(tmp_path):
+def test_make_page_callback_invokes_canvas(tmp_path):
+    from unittest.mock import MagicMock
     from generate_instruction import make_page_callback, setup_fonts
     reg, bold = setup_fonts(tmp_path)
     cb = make_page_callback(tmp_path, reg, bold)
     assert callable(cb)
+    # invoke the callback with mock canvas and doc
+    canvas = MagicMock()
+    doc = MagicMock()
+    doc.page = 2
+    cb(canvas, doc)
+    canvas.saveState.assert_called_once()
+    canvas.restoreState.assert_called_once()
+    canvas.drawRightString.assert_called_once()  # page number drawn on page > 1
 
 
-def test_build_cover_appends_to_story(tmp_path):
+def test_make_page_callback_no_pagenum_on_cover(tmp_path):
+    from unittest.mock import MagicMock
+    from generate_instruction import make_page_callback, setup_fonts
+    reg, bold = setup_fonts(tmp_path)
+    cb = make_page_callback(tmp_path, reg, bold)
+    canvas = MagicMock()
+    doc = MagicMock()
+    doc.page = 1
+    cb(canvas, doc)
+    canvas.drawRightString.assert_not_called()  # no page number on cover
+
+
+def test_build_cover_ends_with_pagebreak(tmp_path):
+    from reportlab.platypus import PageBreak
     from generate_instruction import build_cover, get_styles, setup_fonts
     reg, bold = setup_fonts(tmp_path)
     styles = get_styles(reg, bold)
     story = []
     build_cover(story, styles, tmp_path)
     assert len(story) > 0
+    assert isinstance(story[-1], PageBreak), 'build_cover must end with PageBreak'
 
 
 def test_generate_pdf_creates_file(tmp_path):
