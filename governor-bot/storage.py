@@ -58,6 +58,11 @@ def init_db():
             conn.execute("ALTER TABLE channels ADD COLUMN platform TEXT NOT NULL DEFAULT 'telegram'")
     except Exception:
         pass  # column already exists
+    with get_db() as conn:
+        conn.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_channels_username_platform "
+            "ON channels(username, platform)"
+        )
 
 
 def get_setting(key: str, default: str = None) -> str:
