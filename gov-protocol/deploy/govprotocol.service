@@ -1,0 +1,15 @@
+[Unit]
+Description=АвтоПротокол — Администрация Губернатора Камчатского края
+After=network.target
+
+[Service]
+Type=simple
+User=govprotocol
+WorkingDirectory=/home/govprotocol/app
+EnvironmentFile=/home/govprotocol/app/.env
+ExecStart=/home/govprotocol/venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8001 --workers 2
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
