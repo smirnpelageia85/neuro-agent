@@ -9,8 +9,7 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import cm
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.platypus import (HRFlowable, Image, PageBreak, Paragraph,
-                                 SimpleDocTemplate, Spacer, Table, TableStyle)
+from reportlab.platypus import Paragraph, Table, TableStyle
 
 # ── Цвета ─────────────────────────────────────────────────────────────────────
 NAVY      = HexColor('#1a3a6b')
@@ -79,7 +78,7 @@ def setup_fonts(assets_dir: Path | str) -> tuple[str, str]:
     return reg_name, bold_name
 
 
-def get_styles(font: str, bold: str) -> dict:
+def get_styles(font: str, bold: str) -> 'dict[str, ParagraphStyle]':
     return {
         'title':          ParagraphStyle('title',    fontName=bold,  fontSize=22,
                               textColor=NAVY,      alignment=TA_CENTER, spaceAfter=10),
@@ -112,7 +111,7 @@ def get_styles(font: str, bold: str) -> dict:
     }
 
 
-def _box(para, bg, border=None) -> Table:
+def _box(para: Paragraph, bg, border=None) -> Table:
     t = Table([[para]], colWidths=[None])
     style = [
         ('BACKGROUND',    (0, 0), (-1, -1), bg),
@@ -129,7 +128,7 @@ def _box(para, bg, border=None) -> Table:
 
 def step_block(number: int, text: str, accent, bg, styles: dict) -> Table:
     """Цветной блок-шаг: слева номер на accent-фоне, справа текст на bg-фоне."""
-    num_p  = Paragraph(f'<b>{number}</b>', styles['step_num'])
+    num_p  = Paragraph(str(number), styles['step_num'])
     text_p = Paragraph(text, styles['step_text'])
     t = Table([[num_p, text_p]], colWidths=[1.1 * cm, None])
     t.setStyle(TableStyle([
@@ -148,11 +147,11 @@ def step_block(number: int, text: str, accent, bg, styles: dict) -> Table:
 
 
 def warning_box(text: str, styles: dict) -> Table:
-    return _box(Paragraph(f'⚠  {text}', styles['warning']), YELLOW_BG, YELLOW)
+    return _box(Paragraph(f'[!]  {text}', styles['warning']), YELLOW_BG, YELLOW)
 
 
 def info_box(text: str, styles: dict) -> Table:
-    return _box(Paragraph(f'ℹ  {text}', styles['info']), BLUE_BG, BLUE)
+    return _box(Paragraph(f'[i]  {text}', styles['info']), BLUE_BG, BLUE)
 
 
 def section_header(title: str, color, styles: dict) -> Table:
