@@ -10,6 +10,7 @@ import time
 import requests
 
 import storage
+from collectors.max_common import normalize_channel
 
 # Базовый URL MAX Bot API. При необходимости скорректировать под актуальный API.
 MAX_API_BASE = "https://botapi.max.ru"
@@ -29,7 +30,7 @@ def _parse_update(update: dict):
     text = (body.get("text") or "").strip()
     if len(text) < 1:
         return None
-    channel = recipient.get("chat_title") or str(recipient.get("chat_id", ""))
+    channel = normalize_channel(recipient.get("chat_title") or str(recipient.get("chat_id", "")))
     return {
         "channel": channel,
         "message_id": str(body.get("mid", "")),
@@ -64,7 +65,7 @@ def run_receiver(token: str):
     while True:
         try:
             data = _fetch_updates(token, marker)
-            subscribed = set(storage.get_channels(platform="max"))
+            subscribed = {normalize_channel(c) for c in storage.get_channels(platform="max")}
             for update in data.get("updates", []):
                 if _store_update(update, subscribed):
                     logging.info("[MAX] Сохранено сообщение канала")

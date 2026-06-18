@@ -5,12 +5,14 @@ MAX Bot API работает по push-модели — историю чужо�
 этот коллектор читает их за нужный период и отдаёт в общем формате дайджеста.
 """
 import storage
+from collectors.max_common import normalize_channel
 
 
 def collect_max(channels: list, hours_back: int = 24) -> list:
     if not channels:
         return []
-    rows = storage.get_max_messages(channels, hours_back=hours_back)
+    norm = [normalize_channel(c) for c in channels]
+    rows = storage.get_max_messages(norm, hours_back=hours_back)
     items = []
     for row in rows:
         text = row["text"]
