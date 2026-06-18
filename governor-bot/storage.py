@@ -72,6 +72,10 @@ def init_db():
             "CREATE UNIQUE INDEX IF NOT EXISTS idx_channels_username_platform "
             "ON channels(username, platform)"
         )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_max_messages_channel_received "
+            "ON max_messages(channel, received_at)"
+        )
 
 
 def get_setting(key: str, default: str = None) -> str:
@@ -200,6 +204,9 @@ def save_max_message(channel: str, message_id: str, text: str, url: str = None) 
 
 
 def get_max_messages(channels: list, hours_back: int = 24) -> list:
+    if hours_back < 1:
+        raise ValueError("hours_back must be >= 1")
+    channels = list(channels)
     if not channels:
         return []
     from datetime import datetime, timedelta

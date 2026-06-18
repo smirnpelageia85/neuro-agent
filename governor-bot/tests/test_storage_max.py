@@ -86,3 +86,8 @@ def test_get_max_messages_respects_hours_back():
 def test_get_max_messages_empty_for_unknown_channel():
     storage.save_max_message("a", "1", "x")
     assert storage.get_max_messages(["nope"]) == []
+
+
+def test_get_max_messages_rejects_invalid_hours_back():
+    with pytest.raises(ValueError):
+        storage.get_max_messages(["a"], hours_back=0)
