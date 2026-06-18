@@ -27,4 +27,13 @@ cp /home/avacha/governor-bot/deploy/avacha.service /etc/systemd/system/avacha.se
 systemctl daemon-reload
 systemctl enable avacha
 
+# 6. Напоминание об интерактивной авторизации Telethon
+if [ ! -f /home/avacha/governor-bot/avacha_session.session ]; then
+  echo ">>> ВНИМАНИЕ: файл сессии Telethon не найден."
+  echo ">>> Сбор из Telegram-каналов НЕ заработает, пока вы не авторизуетесь:"
+  echo ">>>   cd /home/avacha/governor-bot"
+  echo ">>>   sudo -u avacha /home/avacha/venv/bin/python -m collectors.telegram_ch --auth"
+  echo ">>>   (ввести номер телефона и код из Telegram)"
+fi
+
 echo "=== Setup complete ==="
