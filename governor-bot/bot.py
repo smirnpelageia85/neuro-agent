@@ -15,6 +15,9 @@ from collectors.rss import fetch_rss
 from collectors.weather import fetch_weather
 from collectors.youtube import fetch_youtube
 from collectors.telegram_ch import collect_telegram
+from collectors.max_ch import collect_max
+from collectors import max_receiver
+import threading
 
 logging.basicConfig(
     format="%(asctime)s [%(levelname)s] %(message)s",
@@ -50,6 +53,15 @@ def _parse_channel_args(args: list):
     return args[0].lstrip("@"), "telegram"
 
 
+def _select_for_analysis(rss_items, tg_items, mx_items, yt_items):
+    """Приоритизация: региональное (Камчатка + TG + MAX), затем федеральное, затем видео."""
+    regional = [i for i in (rss_items + tg_items + mx_items)
+                if i.get("type") in ("regional", "telegram", "max")]
+    federal = [i for i in rss_items if i.get("type") == "federal"]
+    selected = regional[:22] + federal[:13] + yt_items[:5]
+    return selected, len(regional), len(federal)
+
+
 async def _generate_digest() -> tuple[str, int]:
     cfg = get_config()
     logging.info("Generating digest...")
@@ -58,7 +70,7 @@ async def _generate_digest() -> tuple[str, int]:
     weather = fetch_weather(cfg["weather"]["api_key"])
     yt_items = fetch_youtube(cfg["youtube"]["api_key"])
 
-    channels = storage.get_channels()
+    channels = storage.get_channels(platform="telegram")
     tg_items = collect_telegram(
         cfg["telegram"]["api_id"],
         cfg["telegram"]["api_hash"],
@@ -66,14 +78,13 @@ async def _generate_digest() -> tuple[str, int]:
         channels,
     ) if channels else []
 
-    # Приоритизация ради скорости и релевантности: сначала Камчатка (regional +
-    # Telegram), затем федеральная повестка, затем видео. Анализатор берёт первые 40.
-    regional = [i for i in (rss_items + tg_items) if i.get("type") in ("regional", "telegram")]
-    federal = [i for i in rss_items if i.get("type") == "federal"]
-    all_items = regional[:22] + federal[:13] + yt_items[:5]
-    logging.info(f"Collected {len(rss_items + yt_items + tg_items)} items, "
+    max_channels = storage.get_channels(platform="max")
+    mx_items = collect_max(max_channels) if max_channels else []
+
+    all_items, regional_n, federal_n = _select_for_analysis(rss_items, tg_items, mx_items, yt_items)
+    logging.info(f"Collected {len(rss_items + yt_items + tg_items + mx_items)} items, "
                  f"selected {len(all_items)} for analysis "
-                 f"({len(regional)} regional / {len(federal)} federal)")
+                 f"({regional_n} regional / {federal_n} federal)")
 
     analyzed = analyzer.analyze_items(all_items, cfg["claude"]["api_key"], cfg["governor"]["name"])
     reputation = analyzer.calculate_reputation(analyzed)
@@ -412,6 +423,15 @@ def main():
     if not storage.get_channels():
         for ch in cfg.get("default_channels", []):
             storage.add_channel(ch)
+
+    max_token = cfg.get("max", {}).get("bot_token")
+    if max_token:
+        threading.Thread(
+            target=max_receiver.run_receiver, args=(max_token,), daemon=True
+        ).start()
+        logging.info("MAX-приёмник запущен в фоне")
+    else:
+        logging.info("MAX-токен не задан — приёмник MAX выключен")
 
     app = Application.builder().token(cfg["telegram"]["bot_token"]).build()
 
