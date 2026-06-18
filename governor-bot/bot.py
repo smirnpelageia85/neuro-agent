@@ -36,6 +36,20 @@ def _args(update: Update) -> list:
     return parts[1:] if len(parts) > 1 else []
 
 
+def _parse_channel_args(args: list):
+    """('@kanal',) -> ('kanal','telegram'); ('max','kanal') -> ('kanal','max').
+
+    None, если аргументов нет или указан max без имени канала.
+    """
+    if not args:
+        return None
+    if args[0].lower() == "max":
+        if len(args) < 2:
+            return None
+        return args[1].lstrip("@"), "max"
+    return args[0].lstrip("@"), "telegram"
+
+
 async def _generate_digest() -> tuple[str, int]:
     cfg = get_config()
     logging.info("Generating digest...")
@@ -167,7 +181,8 @@ async def cmd_help(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "/неделя — аналитика за 7 дней\n"
         "/история — прошлые дайджесты\n\n"
         "*Управление каналами:*\n"
-        "/добавить\\_канал @канал — добавить Telegram-канал\n"
+        "/добавить\\_канал @канал — Telegram-канал\n"
+        "/добавить\\_канал max Имя — MAX-канал\n"
         "/удалить\\_канал @канал — убрать канал\n"
         "/мои\\_каналы — список каналов\n\n"
         "*Сохранения:*\n"
@@ -286,35 +301,49 @@ async def cmd_negative(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def cmd_add_channel(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    args = _args(update)
-    if not args:
-        await update.message.reply_text("Использование: /добавить\\_канал @имя\\_канала")
+    parsed = _parse_channel_args(_args(update))
+    if not parsed:
+        await update.message.reply_text(
+            "Использование:\n"
+            "/добавить\\_канал @имя\\_канала — Telegram\n"
+            "/добавить\\_канал max ИмяКанала — MAX",
+            parse_mode=ParseMode.MARKDOWN,
+        )
         return
-    username = args[0].lstrip("@")
-    if storage.add_channel(username):
-        await update.message.reply_text(f"✅ Канал @{username} добавлен в мониторинг.")
+    username, platform = parsed
+    label = "MAX" if platform == "max" else "Telegram"
+    if storage.add_channel(username, platform=platform):
+        await update.message.reply_text(f"✅ Канал {username} ({label}) добавлен в мониторинг.")
     else:
-        await update.message.reply_text(f"⚠️ Канал @{username} уже есть в списке.")
+        await update.message.reply_text(f"⚠️ Канал {username} ({label}) уже есть в списке.")
 
 
 async def cmd_remove_channel(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    args = _args(update)
-    if not args:
-        await update.message.reply_text("Использование: /удалить\\_канал @имя\\_канала")
+    parsed = _parse_channel_args(_args(update))
+    if not parsed:
+        await update.message.reply_text(
+            "Использование:\n"
+            "/удалить\\_канал @имя\\_канала — Telegram\n"
+            "/удалить\\_канал max ИмяКанала — MAX",
+            parse_mode=ParseMode.MARKDOWN,
+        )
         return
-    username = args[0].lstrip("@")
-    if storage.remove_channel(username):
-        await update.message.reply_text(f"✅ Канал @{username} удалён из мониторинга.")
+    username, platform = parsed
+    label = "MAX" if platform == "max" else "Telegram"
+    if storage.remove_channel(username, platform=platform):
+        await update.message.reply_text(f"✅ Канал {username} ({label}) удалён из мониторинга.")
     else:
-        await update.message.reply_text(f"❓ Канал @{username} не найден в вашем списке.")
+        await update.message.reply_text(f"❓ Канал {username} ({label}) не найден в вашем списке.")
 
 
 async def cmd_my_channels(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    channels = storage.get_channels()
+    channels = storage.get_all_channels()
     if not channels:
         await update.message.reply_text("Список каналов пуст. Добавьте: /добавить\\_канал @канал")
         return
-    lines = ["📡 *Отслеживаемые каналы:*\n"] + [f"• @{ch}" for ch in channels]
+    label = {"telegram": "TG", "max": "MAX"}
+    lines = ["📡 *Отслеживаемые каналы:*\n"]
+    lines += [f"• \\[{label.get(ch['platform'], ch['platform'])}] {ch['username']}" for ch in channels]
     await update.message.reply_text("\n".join(lines), parse_mode=ParseMode.MARKDOWN)
 
 
