@@ -60,3 +60,31 @@ def test_digest_returns_string():
     text = build_digest(_ITEMS, _WEATHER, _REPUTATION, [], "Владимир Викторович")
     assert isinstance(text, str)
     assert len(text) > 100
+
+
+def test_digest_contains_max_section_when_max_items_present():
+    max_item = {
+        "title": "Новость из MAX", "url": "https://max.ru/1",
+        "summary": "текст", "ai_summary": "саммари",
+        "sentiment": "нейтрально", "priority": "средний",
+        "source": "MAX-канал", "type": "max",
+    }
+    text = build_digest(_ITEMS + [max_item], _WEATHER, _REPUTATION, [], "Владимир Викторович")
+    assert "MAX-КАНАЛЫ" in text
+    assert "Новость из MAX" in text
+
+
+def test_digest_no_max_section_when_no_max_items():
+    text = build_digest(_ITEMS, _WEATHER, _REPUTATION, [], "Владимир Викторович")
+    assert "MAX-КАНАЛЫ" not in text
+
+
+def test_digest_footer_contains_next_digest_time():
+    text = build_digest(_ITEMS, _WEATHER, _REPUTATION, [], "Владимир Викторович", digest_time="08:30")
+    assert "08:30" in text
+    assert "Следующий дайджест" in text
+
+
+def test_digest_footer_default_time():
+    text = build_digest(_ITEMS, _WEATHER, _REPUTATION, [], "Владимир Викторович")
+    assert "07:00" in text

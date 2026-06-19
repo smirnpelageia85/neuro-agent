@@ -11,6 +11,7 @@ import analytics
 import analyzer
 import digest_builder
 from config import load_config, get_config
+from error_handler import user_friendly_digest_error
 from collectors.rss import fetch_rss
 from collectors.weather import fetch_weather
 from collectors.youtube import fetch_youtube
@@ -91,7 +92,8 @@ async def _generate_digest() -> tuple[str, int]:
     saved = storage.get_saved_items(unincluded_only=True)
 
     score = reputation["score"]
-    digest = digest_builder.build_digest(analyzed, weather, reputation, saved, cfg["governor"]["name"])
+    digest_time = storage.get_setting("digest_time", cfg["schedule"]["digest_time"])
+    digest = digest_builder.build_digest(analyzed, weather, reputation, saved, cfg["governor"]["name"], digest_time=digest_time)
 
     storage.save_digest(datetime.now().strftime("%Y-%m-%d"), digest, score=score)
     storage.mark_saved_items_included()
@@ -143,14 +145,25 @@ async def _send_digest_to_governor(bot, chat_id: int):
 
         await _safe_send(bot, chat_id, digest)
     except Exception as e:
-        logging.error(f"Digest generation error: {e}")
-        await bot.send_message(chat_id=chat_id, text=f"⚠️ Ошибка при формировании дайджеста: {e}")
+        logging.error(f"Digest generation error: {e}", exc_info=True)
+        await bot.send_message(chat_id=chat_id, text=user_friendly_digest_error(e))
 
 
 async def _scheduled_digest(context: ContextTypes.DEFAULT_TYPE):
     chat_id = storage.get_setting("governor_chat_id")
-    if chat_id:
+    if not chat_id:
+        return
+    try:
         await _send_digest_to_governor(context.bot, int(chat_id))
+    except Exception as e:
+        logging.critical(f"Scheduled digest failed: {e}", exc_info=True)
+        try:
+            await context.bot.send_message(
+                chat_id=int(chat_id),
+                text="⚠️ Дайджест на сегодня не сформирован из-за технической ошибки. Попробуйте /утро вручную.",
+            )
+        except Exception:
+            logging.error("Не удалось отправить уведомление о сбое дайджеста")
 
 
 def _schedule_digest(app: Application, time_str: str):
@@ -201,7 +214,8 @@ async def cmd_help(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "/сохранённое — список сохранённых\n\n"
         "*Настройки:*\n"
         "/время 08:00 — изменить время дайджеста\n"
-        "/время\\_сейчас — показать текущее время",
+        "/время\\_сейчас — показать текущее время\n"
+        "/статус — статус бота и последний дайджест",
         parse_mode=ParseMode.MARKDOWN,
     )
 
@@ -408,6 +422,27 @@ async def cmd_current_time(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
 
+async def cmd_status(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    cfg = get_config()
+    history = storage.get_digest_history(days=1)
+    channels_tg = len(storage.get_channels(platform="telegram"))
+    channels_max = len(storage.get_channels(platform="max"))
+    last = history[0] if history else None
+    digest_time = storage.get_setting("digest_time", cfg["schedule"]["digest_time"])
+
+    lines = ["📊 *Статус АВАЧА*\n"]
+    if last:
+        score = last.get("reputation_score")
+        score_str = f" (репутация: {score}%)" if score is not None else ""
+        lines.append(f"Последний дайджест: {last['date']}{score_str}")
+    else:
+        lines.append("Дайджесты ещё не формировались")
+    lines.append(f"Каналы Telegram: {channels_tg}")
+    lines.append(f"Каналы MAX: {channels_max}")
+    lines.append(f"Следующий дайджест: {digest_time} по Камчатке")
+    await update.message.reply_text("\n".join(lines), parse_mode=ParseMode.MARKDOWN)
+
+
 def _valid_time(s: str) -> bool:
     try:
         h, m = s.split(":")
@@ -445,6 +480,7 @@ def main():
     # т.к. внутри группы срабатывает только первый совпавший обработчик.
     russian_commands = [
         (r"^/помощь", cmd_help),
+        (r"^/статус", cmd_status),
         (r"^/утро", cmd_morning),
         (r"^/сейчас", cmd_now),
         (r"^/тема", cmd_topic),

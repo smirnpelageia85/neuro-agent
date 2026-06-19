@@ -1,11 +1,23 @@
 import json
+import logging
+
 import anthropic
+
+from error_handler import classify_anthropic_error, log_llm_error
 
 _BATCH_SIZE = 10
 # Ограничение объёма анализа ради скорости: дайджест всё равно показывает
 # лишь ~20 материалов, а каждые 10 штук — это отдельный запрос к Claude (~8 сек).
 # 40 материалов = 4 запроса = ~30-40 сек вместо 3 минут на 141 материале.
 _MAX_ANALYZE = 40
+
+
+def _make_fallback(item: dict) -> dict:
+    fallback = item.copy()
+    fallback["sentiment"] = "нейтрально"
+    fallback["ai_summary"] = item.get("summary", "")[:200]
+    fallback["priority"] = "средний"
+    return fallback
 
 
 def analyze_items(items: list, api_key: str, governor_name: str) -> list:
@@ -52,15 +64,26 @@ def analyze_items(items: list, api_key: str, governor_name: str) -> list:
                 enriched["priority"] = r.get("priority", "средний")
                 analyzed.append(enriched)
         except Exception as e:
-            print(f"[Analyzer] Batch error: {e}")
-            for item in batch:
-                fallback = item.copy()
-                fallback["sentiment"] = "нейтрально"
-                fallback["ai_summary"] = item.get("summary", "")[:200]
-                fallback["priority"] = "средний"
-                analyzed.append(fallback)
+            llm_err = classify_anthropic_error(e)
+            log_llm_error(llm_err, context="Analyzer batch")
+            analyzed.extend(_make_fallback(item) for item in batch)
 
     return analyzed
+
+
+def analyze_items_safe(items: list, api_key: str, governor_name: str) -> tuple[list, str | None]:
+    """Вызвать analyze_items без выброса исключений.
+
+    Возвращает (список материалов, сообщение об ошибке для пользователя или None).
+    При ошибке возвращает fallback-список и русский текст ошибки.
+    """
+    try:
+        return analyze_items(items, api_key, governor_name), None
+    except Exception as e:
+        llm_err = classify_anthropic_error(e)
+        logging.error(f"[Analyzer] Fatal: {llm_err.dev_message}", exc_info=True)
+        fallback = [_make_fallback(item) for item in items[:_MAX_ANALYZE]]
+        return fallback, llm_err.user_message
 
 
 def calculate_reputation(items: list) -> dict:

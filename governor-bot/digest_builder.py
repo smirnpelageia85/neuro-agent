@@ -10,7 +10,8 @@ _SENTIMENT_EMOJI = {"позитив": "🟢", "негатив": "🔴", "ней�
 
 
 def build_digest(items: list, weather: dict, reputation: dict,
-                 saved_items: list, governor_name: str) -> str:
+                 saved_items: list, governor_name: str,
+                 digest_time: str = "07:00") -> str:
     now = datetime.now()
     date_str = f"{now.day} {_MONTHS_RU[now.month]}"
 
@@ -52,9 +53,21 @@ def build_digest(items: list, weather: dict, reputation: dict,
                 f"📌 {item['source']} · [читать]({item['url']})",
             ]
 
+    max_items = [i for i in items if i.get("type") == "max"]
+
     if regional:
         parts += ["", "━━━━━━━━━━━━━━━━", "🏔 КАМЧАТКА", "━━━━━━━━━━━━━━━━"]
         for item in regional[:5]:
+            emoji = _SENTIMENT_EMOJI.get(item.get("sentiment"), "⚪")
+            parts += [
+                "",
+                f"{emoji} {item['title']}",
+                f"📌 {item['source']} · [читать]({item['url']})",
+            ]
+
+    if max_items:
+        parts += ["", "━━━━━━━━━━━━━━━━", "💬 MAX-КАНАЛЫ", "━━━━━━━━━━━━━━━━"]
+        for item in max_items[:3]:
             emoji = _SENTIMENT_EMOJI.get(item.get("sentiment"), "⚪")
             parts += [
                 "",
@@ -97,6 +110,11 @@ def build_digest(items: list, weather: dict, reputation: dict,
                 f"   📌 {item['source']}",
             ]
 
-    parts += ["", "──────────────────", "💬 /тема · /репутация · /добавить · /мои\\_каналы"]
+    parts += [
+        "",
+        "──────────────────",
+        "💬 /тема · /репутация · /добавить · /мои\\_каналы",
+        f"⏰ Следующий дайджест завтра в {digest_time}",
+    ]
 
     return "\n".join(parts)
