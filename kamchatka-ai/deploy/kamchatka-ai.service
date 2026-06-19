@@ -1,0 +1,14 @@
+[Unit]
+Description=Камчатка-AI — персональный агент Губернатора
+After=network.target
+
+[Service]
+User=ubuntu
+WorkingDirectory=/opt/kamchatka-ai
+ExecStart=/opt/kamchatka-ai/venv/bin/python main.py
+Restart=always
+RestartSec=10
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target
