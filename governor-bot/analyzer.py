@@ -20,6 +20,38 @@ def _make_fallback(item: dict) -> dict:
     return fallback
 
 
+def _extract_json_array(text: str) -> list:
+    """Найти первый полный JSON-массив в тексте, игнорируя лишний текст вокруг."""
+    start = text.find("[")
+    if start == -1:
+        return []
+    depth = 0
+    in_string = False
+    escape = False
+    for i, ch in enumerate(text[start:], start):
+        if escape:
+            escape = False
+            continue
+        if ch == "\\" and in_string:
+            escape = True
+            continue
+        if ch == '"':
+            in_string = not in_string
+            continue
+        if in_string:
+            continue
+        if ch == "[":
+            depth += 1
+        elif ch == "]":
+            depth -= 1
+            if depth == 0:
+                try:
+                    return json.loads(text[start:i + 1])
+                except json.JSONDecodeError:
+                    return []
+    return []
+
+
 def analyze_items(items: list, api_key: str, governor_name: str) -> list:
     if not items:
         return []
@@ -52,8 +84,7 @@ def analyze_items(items: list, api_key: str, governor_name: str) -> list:
                 messages=[{"role": "user", "content": prompt}],
             )
             text = response.content[0].text.strip()
-            start, end = text.find("["), text.rfind("]") + 1
-            results = json.loads(text[start:end]) if start != -1 and end > start else []
+            results = _extract_json_array(text)
 
             result_map = {r["num"]: r for r in results}
             for j, item in enumerate(batch):
