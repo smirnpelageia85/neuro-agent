@@ -40,8 +40,37 @@ youtube_queries:
   - "Солодов губернатор Камчатка"
 
 default_channels:
-  - "kamchatka24"
-  - "kamgov"
+  # Высшая лига (10000+ подписчиков)
+  - IA_Kam24
+  - massmediakam
+  - chpkamchatka
+  - RegionTV41
+  - kamreporter
+  - kamchatka01
+  - bezfiltra_41
+  - vsolodovbrief
+  - Glavnoe41
+  - roads_41
+  - kamchatka_life2022
+  - ostorozhno41
+  - kamchatkadps
+  - live_41
+  - kamchatka_news
+  - pkgo_official_telegram
+  - AiFKamchatka
+  - pravonarul
+  - viluchinsk_live
+  # Премьер-лига (5000–10000 подписчиков)
+  - kudakamchatka
+  - kamchatka_seychas
+  - dymkamchatki
+  - kamtoday41
+  - kamvremya
+  - kamgov41
+  - Kamchatka_online
+  - GlavnayaDoroga41
+  - kamotzovik
+  - petropavlovskkam
 
 admin_chat_ids:
   - 0

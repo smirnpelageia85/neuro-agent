@@ -10,10 +10,26 @@
       "Read(//c/Users/Мария Григорьевна/AppData/Local/Programs/Python/Python311/Lib/site-packages/starlette/**)",
       "Bash(python -c ' *)",
       "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:8000/auth/login)",
-      "Read(//c/Users/Мария Григорьевна/Desktop/**)"
+      "Read(//c/Users/Мария Григорьевна/Desktop/**)",
+      "Bash(python -m pytest tests/test_digest_builder.py tests/test_error_handler.py -v)",
+      "Bash(python -m pytest tests/ -v --tb=short)",
+      "Bash(python -m pytest tests/ -v)",
+      "Bash(python smoke_test.py)",
+      "Bash(python -m pytest tests/ -v --tb=short -q)",
+      "Bash(python deploy_to_vps.py)",
+      "Bash(Test-Path \"c:\\\\Users\\\\Мария Григорьевна\\\\OneDrive\\\\Документы\\\\neuro-agent\\\\research.md\")",
+      "Read(//c/Users/���� �ਣ��쥢��/.claude/**)",
+      "Read(//c/Users/���� �ਣ��쥢��/OneDrive/���㬥���/neuro-agent/**)",
+      "Bash(python -m pytest tests/test_error_handler.py tests/test_db.py tests/test_memory.py tests/test_emergency.py -v)",
+      "Bash(python -m pytest tests/test_error_handler.py tests/test_db.py tests/test_memory.py tests/test_emergency.py tests/test_digest.py tests/test_aggregator.py -v)",
+      "Bash(python -c \"import sys,io; sys.stdout=io.TextIOWrapper\\(sys.stdout.buffer,encoding='utf-8',errors='replace'\\); exec\\(open\\('smoke_test.py'\\).read\\(\\)\\)\")",
+      "Bash(python -c \"import sys; data=sys.stdin.buffer.read\\(\\); print\\(data.decode\\('utf-8','replace'\\)\\)\")",
+      "Bash(set PYTHONIOENCODING=utf-8)"
     ],
     "additionalDirectories": [
-      "C:\\Users\\Мария Григорьевна\\.claude\\plugins"
+      "C:\\Users\\Мария Григорьевна\\.claude\\plugins",
+      "c:\\Users\\���� �ਣ��쥢��\\OneDrive\\���㬥���\\neuro-agent\\docs\\superpowers",
+      "c:\\Users\\Мария Григорьевна\\OnедРive\\OneDrive\\Документы\\neuro-agent\\kamchatka-ai\\tests"
     ]
   }
 }

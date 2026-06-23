@@ -35,6 +35,17 @@ CREATE TABLE IF NOT EXISTS topic_counters (
 )
 """
 
+CREATE_INSTRUCTIONS = """
+CREATE TABLE IF NOT EXISTS instructions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at REAL NOT NULL,
+    text TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    confirmed_at REAL,
+    source_message_id INTEGER
+)
+"""
+
 
 async def init_db(db_path: str) -> None:
     async with aiosqlite.connect(db_path) as conn:
@@ -42,4 +53,5 @@ async def init_db(db_path: str) -> None:
         await conn.execute(CREATE_DIGESTS)
         await conn.execute(CREATE_ALERTS)
         await conn.execute(CREATE_TOPIC_COUNTERS)
+        await conn.execute(CREATE_INSTRUCTIONS)
         await conn.commit()

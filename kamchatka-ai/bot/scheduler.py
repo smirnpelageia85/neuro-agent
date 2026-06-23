@@ -4,7 +4,7 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
 from aggregator.emergency import UsgsCollector
 from aggregator.rss import RssCollector
-from bot.alerts import classify_earthquake_level, classify_mchs_level, format_quake_alert
+from bot.alerts import classify_earthquake_level, format_quake_alert
 from config import DIGEST_HOUR_UTC, DIGEST_MINUTE_UTC
 
 logger = logging.getLogger(__name__)
@@ -12,7 +12,14 @@ logger = logging.getLogger(__name__)
 _seen_quake_ids: set[str] = set()
 
 
-async def send_digest(bot, chat_id: int, digest_builder, short_term, long_term, tg_collector):
+async def send_digest(
+    bot,
+    chat_id: int,
+    digest_builder,
+    short_term,
+    long_term,
+    tg_collector,
+) -> None:
     """Собрать и отправить утренний дайджест."""
     try:
         tg_items = await tg_collector.collect(hours=12)
@@ -24,7 +31,8 @@ async def send_digest(bot, chat_id: int, digest_builder, short_term, long_term, 
 
         digest_text = await digest_builder.build(new_items, top_topics=top_topics)
         if not digest_text:
-            digest_text = "Новостей за ночь нет."
+            logger.info("Нет новых материалов для дайджеста.")
+            return
 
         await short_term.mark_seen(new_items)
         await short_term.cleanup_old(ttl_days=7)
@@ -41,8 +49,8 @@ async def send_digest(bot, chat_id: int, digest_builder, short_term, long_term, 
             pass
 
 
-async def check_emergency(bot, chat_id: int, mute_flag: list[bool]):
-    """Проверить USGS и отправить алерт при необходимости."""
+async def check_emergency(bot, chat_id: int, mute_state: dict) -> None:
+    """Проверить USGS и отправить алерт при землетрясении M4.5+."""
     collector = UsgsCollector()
     quakes = collector.fetch_recent()
     for quake in quakes:
@@ -55,22 +63,30 @@ async def check_emergency(bot, chat_id: int, mute_flag: list[bool]):
         if level is None:
             continue
 
+        # В режиме тишины пропускаем ВНИМАНИЕ, но ТРЕВОГА всегда доходит
+        if mute_state["muted"] and level != "ТРЕВОГА":
+            logger.info("Мут активен: алерт %s (M%.1f) отложен", level, quake["magnitude"])
+            continue
+
         text = format_quake_alert(
             magnitude=quake["magnitude"],
             place=quake["place"],
             time_str=quake["time_str"],
             level=level,
         )
-
-        if mute_flag[0] and level != "ТРЕВОГА":
-            logger.info("Мут: алерт %s отложен", level)
-            continue
-
         await bot.send_message(chat_id, text)
         logger.info("ЧС-алерт отправлен: %s M%.1f", level, quake["magnitude"])
 
 
-def setup_scheduler(bot, chat_id: int, digest_builder, short_term, long_term, tg_collector, mute_flag):
+def setup_scheduler(
+    bot,
+    chat_id: int,
+    digest_builder,
+    short_term,
+    long_term,
+    tg_collector,
+    mute_state: dict,
+) -> AsyncIOScheduler:
     scheduler = AsyncIOScheduler()
 
     scheduler.add_job(
@@ -93,7 +109,7 @@ def setup_scheduler(bot, chat_id: int, digest_builder, short_term, long_term, tg
         check_emergency,
         trigger="interval",
         minutes=3,
-        kwargs={"bot": bot, "chat_id": chat_id, "mute_flag": mute_flag},
+        kwargs={"bot": bot, "chat_id": chat_id, "mute_state": mute_state},
         id="emergency_check",
     )
 

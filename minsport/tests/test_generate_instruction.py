@@ -101,3 +101,32 @@ def test_generate_pdf_creates_file(tmp_path):
     generate_pdf(str(out), assets)
     assert out.exists()
     assert out.stat().st_size > 1000
+
+
+def test_build_intro_ends_with_pagebreak(tmp_path):
+    from reportlab.platypus import PageBreak
+    from generate_instruction import build_intro, get_styles, setup_fonts
+    reg, bold = setup_fonts(tmp_path)
+    story = []
+    build_intro(story, get_styles(reg, bold))
+    assert isinstance(story[-1], PageBreak)
+
+
+def test_build_flashka_ends_with_pagebreak(tmp_path):
+    from reportlab.platypus import PageBreak
+    from generate_instruction import build_flashka, get_styles, setup_fonts
+    reg, bold = setup_fonts(tmp_path)
+    story = []
+    build_flashka(story, get_styles(reg, bold))
+    assert isinstance(story[-1], PageBreak)
+
+
+def test_build_flashka_has_5_steps(tmp_path):
+    from reportlab.platypus import Table
+    from generate_instruction import build_flashka, get_styles, setup_fonts
+    reg, bold = setup_fonts(tmp_path)
+    story = []
+    build_flashka(story, get_styles(reg, bold))
+    step_tables = [el for el in story if isinstance(el, Table)]
+    # at least 5 step_block Tables (there may be scheme table in other tests but here just flashka)
+    assert len(step_tables) >= 5

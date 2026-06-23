@@ -44,7 +44,8 @@ def build_tarball() -> bytes:
 def run(client, cmd, timeout=600):
     stdin, stdout, stderr = client.exec_command(cmd, timeout=timeout, get_pty=True)
     for line in iter(stdout.readline, ""):
-        print("    " + line.rstrip())
+        safe = line.rstrip().encode("cp1251", errors="replace").decode("cp1251")
+        print("    " + safe)
     return stdout.channel.recv_exit_status()
 
 

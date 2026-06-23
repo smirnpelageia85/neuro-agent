@@ -25,3 +25,24 @@ async def test_init_db_creates_tables(tmp_path):
     assert "digests" in tables
     assert "alerts" in tables
     assert "topic_counters" in tables
+    assert "instructions" in tables
+
+
+@pytest.mark.asyncio
+async def test_instructions_crud(tmp_path):
+    """Поручение можно записать и прочитать из БД."""
+    import time
+
+    db_file = str(tmp_path / "test.db")
+    await init_db(db_file)
+    async with aiosqlite.connect(db_file) as db:
+        await db.execute(
+            "INSERT INTO instructions (created_at, text, status) VALUES (?, ?, ?)",
+            (time.time(), "Минстрою подготовить смету к 1 июля", "confirmed"),
+        )
+        await db.commit()
+        async with db.execute("SELECT text, status FROM instructions") as cur:
+            row = await cur.fetchone()
+    assert row is not None
+    assert "Минстрою" in row[0]
+    assert row[1] == "confirmed"
